@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.development
+.env.test
+.env.production
+.env.vault
+*.log
+.DS_Store
+dist/
+build/
