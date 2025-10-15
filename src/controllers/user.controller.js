@@ -12,7 +12,7 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ success: false, message: "Email already registered." });
     }
 
-    const verifiedOtp = await Otp.findOne({ email, isVerified: true });
+    const verifiedOtp = await Otp.findOne({ email, isVerified: true }).sort({ createdAt: -1 });;
     if (!verifiedOtp) {
       return res.status(400).json({ success: false, message: "Email not verified by OTP." });
     }
@@ -48,7 +48,7 @@ const registerUser = async (req, res) => {
       return res.status(400).json({ success: false, message: "Phone already registered." });
     }
 
-    const verifiedOtp = await OTP.findOne({ phone, isVerified: true });
+    const verifiedOtp = await Otp.findOne({ phone, isVerified: true }).sort({ createdAt: -1 });;
     if (!verifiedOtp) {
       return res.status(400).json({ success: false, message: "Phone not verified by OTP." });
     }
@@ -64,7 +64,7 @@ const registerUser = async (req, res) => {
 
     await Otp.deleteOne({ _id: verifiedOtp._id });
 
-    return res.status(201).json({
+    res.status(201).json({
       success: true,
       message: "User registered successfully via phone.",
       user: {

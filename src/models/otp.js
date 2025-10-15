@@ -37,6 +37,10 @@ const otpSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    isVerified: {
+      type: Boolean,
+      default: false
+    },
     expiredAt: {
       type: Date,
       default: () => moment().add(10, "minutes").toDate(),
