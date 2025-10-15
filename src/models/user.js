@@ -1,12 +1,23 @@
-const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
   {
-    name: {
+    firstName: {
       type: String,
-      minlength: 3,
+      required: true,
+      trim: true,
+      minlength: 2,
       maxlength: 50,
+    },
+    lastName: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 50,
+    },
+    dateOfBirth: {
+      type: Date,
       required: true,
     },
     email: {
@@ -30,10 +41,13 @@ const userSchema = new mongoose.Schema(
       minlength: 5,
       maxlength: 1024,
     },
-    gender: {
-      type: String,
-      enum: ["Male", "Female", "Other", "Prefer not to say"],
-      default: "Prefer not to say",
+    isEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
+    isPhoneVerified: {
+      type: Boolean,
+      default: false,
     },
     imageUrl: {
       type: String,
@@ -56,7 +70,10 @@ const userSchema = new mongoose.Schema(
       enum: ["user", "owner", "admin"],
       default: "user",
     },
-    passwordTokenVersion: Number,
+    passwordTokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   { timestamps: true }
 );

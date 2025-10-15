@@ -7,15 +7,15 @@ const verifyHeaders = (req, res, next) => {
   const deviceType = (req.headers["device-type"] || "").toLowerCase();
 
   const VALID_API_KEY = process.env.X_API_KEY;
-  const ALLOWED_USER_TYPES = ["mobile", "mobile-admin", "web-admin"];
+  const ALLOWED_USER_TYPES = [];
 
   if (!apiKey || apiKey !== VALID_API_KEY) {
     return res.status(403).json({ message: "Invalid or missing API key" });
   }
 
-  if (!deviceType || !ALLOWED_USER_TYPES.includes(deviceType)) {
-    return res.status(400).json({ message: "Invalid or missing device type" });
-  }
+  // if (!deviceType || !ALLOWED_USER_TYPES.includes(deviceType)) {
+  //   return res.status(400).json({ message: "Invalid or missing device type" });
+  // }
 
   req.deviceType = deviceType;
 

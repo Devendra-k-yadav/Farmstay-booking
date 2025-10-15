@@ -7,6 +7,8 @@ const corsOptions = require("./config/corsConfig");
 const verifyHeaders = require("./middlewares/verifyHeaders");
 
 const userRoute = require("./routes/user.routes");
+const authRoute = require("./routes/auth.route");
+const otpRoute = require("./routes/otp.routes");
 
 const app = express();
 
@@ -23,6 +25,8 @@ if (process.env.NODE_ENV === "development") {
 
 // API Routes
 app.use("/api/users", userRoute);
+app.use("/api/auth", authRoute);
+app.use("/api/otp", otpRoute);
 
 // Global error handler
 app.use(errorHandler);

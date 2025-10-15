@@ -39,7 +39,7 @@ const otpSchema = new mongoose.Schema(
     },
     expiredAt: {
       type: Date,
-      default: () => moment().add(2, "minutes").toDate(),
+      default: () => moment().add(10, "minutes").toDate(),
     },
   },
   { timestamps: true }

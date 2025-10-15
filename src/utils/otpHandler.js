@@ -74,6 +74,8 @@ const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinute
   }
 
   await Otp.deleteOne(filter);
+  
+  return { success: true, message: "OTP verified!" };
 }
 
 module.exports = { handleOtpRequest, handleOtpVerification };
