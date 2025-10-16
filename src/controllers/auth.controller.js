@@ -7,7 +7,6 @@ const { handleOtpVerification } = require("../utils/otpHandler");
 
 const authenticateUser = async (req, res) => {
   const { email, phone, otp } = req.body;
-
   const filter = email ? { email } : { phone };
 
   let user = await User.findOne(filter);

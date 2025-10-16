@@ -4,7 +4,6 @@ const { Otp } = require("../models/otp");
 
 const registerUser = async (req, res) => {
   const { email, phone, ...rest } = req.body;
-
   const filter = email ? { email } : { phone };
 
   const existingUser = await User.findOne(filter);
