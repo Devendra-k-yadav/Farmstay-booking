@@ -1,28 +1,33 @@
-const pug = require("pug");
 const _ = require("lodash");
-const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { User } = require("../models/user");
-// const { sendMail } = require("../services/mailService");
-// const { Token } = require("../models/token");
+const { Token } = require("../models/token");
+const { Otp } = require("../models/otp");
+const { handleOtpVerification } = require("../utils/otpHandler");
 
 const authenticateUser = async (req, res) => {
-  const { email, password } = req.body;
+  const { email, phone, otp } = req.body;
+
+  const filter = email ? { email } : { phone };
+
+  let user = await User.findOne(filter);
+  if (!user) return res.status(404).json({ success: false, message: "Invalid email or phone" });
+
+  const result = await handleOtpVerification({ filter, otp });
+  if (!result.success) {
+    return res.status(result.status).json({ success: false, message: result.message });
+  }
   
-  let user = await User.findOne({ email });
-  if (!user) return res.status(404).json({ success: false, message: "Invalid email or password" });
-
-  const validPassword = await bcrypt.compare(password, user.password);
-  if (!validPassword) return res.status(404).json({ success: false, message: "Invalid email or password" });
-
   const accessToken = user.generateAccessToken();
   const refreshToken = await user.generateRefreshToken();
-
-  user = _.omit(user.toObject(), ["password", "__v"])
-
-  res.json({
+  
+  await Otp.deleteOne(filter);
+    
+  user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone"]);
+  
+  res.status(201).json({
     success: true,
-    message: "Login successful.",
+    message: "User logged in successfully.",
     data: user,
     accessToken,
     refreshToken,
@@ -41,7 +46,7 @@ const refreshToken = async (req, res) => {
   try {
     decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
   } catch {
-    return res.status(401).json({ success: false, message: "Invalid or expired refresh token." });
+    return res.status(401).json({ success: false, message: "Invalid refresh token." });
   }
 
   const user = await User.findById(decoded.id);
@@ -54,70 +59,6 @@ const refreshToken = async (req, res) => {
     message: "Access token refreshed successfully.",
     accessToken,
   });
-};
-
-const forgotPassword = async (req, res) => {
-  const { email } = req.body;
-
-  const user = await User.findOne({ email });
-  if (!user) return res.status(404).json({ success: false, message: "User not found" });
-  
-  if (isNaN(user.passwordTokenVersion)) {
-    user.passwordTokenVersion = 0;
-    await user.save();
-  }
-
-  const token = jwt.sign({ id: user._id, purpose: "reset-password", version: user.passwordTokenVersion }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: "1h" });
-
-  const resetPasswordLink = `${process.env.FRONTEND_URL}/auth/reset-password?email=${email}&token=${token}`;
-
-  // TODO: Send link via email
-  console.log("Reset Link:", resetPasswordLink);
-
-  const compiledFunction = pug.compileFile("./src/templates/reset-password-email.pug");
-  const html = compiledFunction({ resetPasswordLink, userName: user.name });
-
-  const mailOptions = {
-    from: `Cloud Nxt Gen <${process.env.AUTH_EMAIL}>`,
-    to: email,
-    subject: "Reset Your Cloud Nxt Gen Password",
-    html,
-  };
-
-  await sendMail(mailOptions);
-
-  res.json({ success: true, message: "Password reset link sent successfully." });
-};
-
-const resetPassword = async (req, res) => {
-  const { token, newPassword } = req.body;
-  let decoded;
-  
-  try {
-    decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
-  } catch (err) {
-    if (err instanceof jwt.TokenExpiredError)
-      return res.status(401).json({ success: false, message: "Link expired. Please request a new one." });
-
-    return res.status(400).json({ success: false, message: "Invalid token." });
-  }
-
-  if (decoded.purpose !== "reset-password") {
-    return res.status(400).json({ success: false, message: "Invalid token purpose." });
-  }
-
-  const user = await User.findById(decoded.id);
-  if (!user) return res.status(404).json({ success: false, message: "User not found." });
-
-  if (decoded.version !== user.passwordTokenVersion) {
-    return res.status(400).json({ success: false, message: "Token already used." });
-  }
-  
-  user.password = await bcrypt.hash(newPassword, 10);
-  user.passwordTokenVersion += 1;
-  await user.save();
-
-  res.json({ success: true, message: "Password reset successful." });
 };
 
 const logout = async (req, res) => {
@@ -142,7 +83,5 @@ const logout = async (req, res) => {
 module.exports = {
   authenticateUser,
   refreshToken,
-  forgotPassword,
-  resetPassword,
   logout,
 };

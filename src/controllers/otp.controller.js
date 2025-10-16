@@ -2,10 +2,8 @@ const { handleOtpRequest, handleOtpVerification } = require("../utils/otpHandler
 
 const requestOTP = async (req, res) => {
   const { email, phone } = req.body;
-  const filter = {};
-
-  if (email) filter.email = email;
-  if (phone) filter.phone = phone;
+ 
+  const filter = email ? { email } : { phone };
 
   const result = await handleOtpRequest({ filter });
 
@@ -22,10 +20,8 @@ const requestOTP = async (req, res) => {
 
 const verifyOTP = async (req, res) => {
   const { email, phone, otp } = req.body;
-  const filter = {}
-
-  if (email) filter.email = email;
-  if (phone) filter.phone = phone;
+  
+  const filter = email ? { email } : { phone };
 
   const result = await handleOtpVerification({ filter, otp });
 

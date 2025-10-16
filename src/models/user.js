@@ -1,4 +1,6 @@
+const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
+const { Token } = require("./token");
 
 const userSchema = new mongoose.Schema(
   {
@@ -35,30 +37,13 @@ const userSchema = new mongoose.Schema(
       maxlength: 10,
       unique: true,
       sparse: true,
-    },
-    password: {
-      type: String,
-      minlength: 5,
-      maxlength: 1024,
-    },
-    isEmailVerified: {
-      type: Boolean,
-      default: false,
-    },
-    isPhoneVerified: {
-      type: Boolean,
-      default: false,
+      trim: true,
     },
     imageUrl: {
       type: String,
       trim: true,
       match: /^https?:\/\/[^\s]+$/,
       maxlength: 2048,
-      default: null,
-    },
-    imageKey: {
-      type: String,
-      trim: true,
       default: null,
     },
     isActive: {
@@ -70,12 +55,34 @@ const userSchema = new mongoose.Schema(
       enum: ["user", "owner", "admin"],
       default: "user",
     },
-    passwordTokenVersion: {
-      type: Number,
-      default: 0,
-    },
   },
   { timestamps: true }
 );
+
+userSchema.methods.generateAccessToken = function () {
+  const payload = {
+    id: this._id,
+    role: this.role,
+  };
+
+  return jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, {
+    expiresIn: "15m",
+  });
+};
+
+userSchema.methods.generateRefreshToken = async function () {
+  const payload = {
+    id: this._id,
+    role: this.role,
+  };
+
+  const token = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, {
+    expiresIn: "7d",
+  });
+
+  await Token.create({ userId: this._id, token });
+
+  return token;
+};
 
 module.exports.User = mongoose.model("User", userSchema);

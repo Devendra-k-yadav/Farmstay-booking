@@ -1,12 +1,13 @@
 const jwt = require("jsonwebtoken");
 
 const auth = async (req, res, next) => {
-  const token = req.headers["cookies"] ?? req.cookies.token;
- 
+  const authorization = req.headers.authorization;
+  const token = authorization && authorization.split(" ")[1];
+
   if (!token) return res.status(401).json({ success: false, message: "Access denied. No token Provided" });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_PRIVATE_KEY);
+    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
     req.user = decoded;
 
     next();

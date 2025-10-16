@@ -73,7 +73,6 @@ const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinute
     return { success: false, status: 400, message: "Invalid OTP." };
   }
 
-  // await Otp.deleteOne(filter);
   await Otp.findOneAndUpdate(filter, { isVerified: true });
   
   return { success: true, message: "OTP verified!" };

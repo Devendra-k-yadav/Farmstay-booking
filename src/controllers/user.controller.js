@@ -1,80 +1,37 @@
 const _ = require("lodash");
-const bcrypt = require("bcrypt");
 const { User } = require("../models/user");
 const { Otp } = require("../models/otp");
 
 const registerUser = async (req, res) => {
-  const { firstName, lastName, dateOfBirth, email, password, phone } = req.body;
+  const { email, phone, ...rest } = req.body;
 
-  if (email && !phone) {
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: "Email already registered." });
-    }
+  const filter = email ? { email } : { phone };
 
-    const verifiedOtp = await Otp.findOne({ email, isVerified: true }).sort({ createdAt: -1 });;
-    if (!verifiedOtp) {
-      return res.status(400).json({ success: false, message: "Email not verified by OTP." });
-    }
-
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const newUser = await User.create({
-      firstName,
-      lastName,
-      dateOfBirth,
-      email,
-      password: hashedPassword,
-      isVerified: true,
-    });
-
-    await Otp.deleteOne({ _id: verifiedOtp._id });
-
-    return res.status(201).json({
-      success: true,
-      message: "User registered successfully via email.",
-      user: {
-        id: newUser._id,
-        firstName: newUser.firstName,
-        lastName: newUser.lastName,
-        email: newUser.email,
-      },
-    });
+  const existingUser = await User.findOne(filter);
+  if (existingUser) {
+    return res.status(400).json({ success: false, message: "Email or phone already registered." });
   }
 
-  if (phone && !email) {
-    const existingUser = await User.findOne({ phone });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: "Phone already registered." });
-    }
-
-    const verifiedOtp = await Otp.findOne({ phone, isVerified: true }).sort({ createdAt: -1 });;
-    if (!verifiedOtp) {
-      return res.status(400).json({ success: false, message: "Phone not verified by OTP." });
-    }
-
-    const newUser = await User.create({
-      firstName,
-      lastName,
-      dateOfBirth,
-      email,
-      phone,
-      isVerified: true,
-    });
-
-    await Otp.deleteOne({ _id: verifiedOtp._id });
-
-    res.status(201).json({
-      success: true,
-      message: "User registered successfully via phone.",
-      user: {
-        id: newUser._id,
-        firstName: newUser.firstName,
-        lastName: newUser.lastName,
-        phone: newUser.phone,
-      },
-    });
+  const verifiedOtp = await Otp.findOne({ ...filter, isVerified: true });
+  if (!verifiedOtp) {
+    return res.status(400).json({ success: false, message: "Email or phone not verified by OTP." });
   }
+
+  let newUser = await User.create({ ...filter, ...rest });
+  const accessToken = newUser.generateAccessToken();
+  const refreshToken = await newUser.generateRefreshToken();
+
+  await Otp.deleteOne({ _id: verifiedOtp._id });
+  
+  newUser = _.pick(newUser.toObject(), ["_id", "firstName", "lastName", "email", "phone"]);
+
+  res.status(201).json({
+    success: true,
+    message: "User registered successfully",
+    data: newUser,
+    accessToken,
+    refreshToken,
+  });
 };
 
 const getMyProfile = async (req, res) => {
