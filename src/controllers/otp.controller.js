@@ -1,4 +1,6 @@
 const { User } = require("../models/user");
+const { sendOTP } = require("../services/smsService");
+const { sendMail } = require("../services/mailService");
 const { handleOtpRequest, handleOtpVerification } = require("../utils/otpHandler");
 
 const sendRegisterOTP = async (req, res) => {
