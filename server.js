@@ -12,6 +12,7 @@ const vaultInit = require("./src/config/vaultConfig");
     loadEnv();
 
     await connectDb();
+    
 
     const PORT = process.env.PORT || 9000;
     const server = http.createServer(app);

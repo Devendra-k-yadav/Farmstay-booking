@@ -9,6 +9,7 @@ const verifyHeaders = require("./middlewares/verifyHeaders");
 const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.route");
+const farmhouseRoute = require("./routes/farmhouse.routes");
 
 const app = express();
 
@@ -27,6 +28,7 @@ if (process.env.NODE_ENV === "development") {
 app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
+app.use("/api/farmhouse", farmhouseRoute);
 
 // Global error handler
 app.use(errorHandler);

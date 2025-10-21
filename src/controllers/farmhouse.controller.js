@@ -1,0 +1,90 @@
+const moment = require("moment-timezone");
+const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
+const { randomString } = require("../utils/stringUtils");
+const { Farmhouse } = require("../models/farmhouse");
+const s3 = require("../config/s3")();
+
+const getMyFarmhouses = async (req, res) => {
+  const { id: userId } = req.user;
+
+  const farmhouses = await Farmhouse.find({ ownerId: userId });
+  res.json({ success: true, data: farmhouses });
+};
+
+const createFarmhouse = async (req, res) => {
+  const { files } = req;
+  const { id: userId } = req.user;
+
+  if (!files || files.length === 0) {
+    return res.status(400).json({ success: false, message: "At least one image is required" });
+  }
+
+  const images = [];
+
+  await Promise.all(
+    files.map((file) => {
+      const imageName = `farmhouse/images/${randomString()}-${file.originalname}`;
+      const params = {
+        Bucket: process.env.AWS_BUCKET_NAME,
+        Key: imageName,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+        ACL: "public-read",
+      };
+
+      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+      images.push({ url: imageUrl });
+
+      return s3.send(new PutObjectCommand(params));
+    })
+  );
+
+  const farmhouse = await Farmhouse.create({
+    ...req.body,
+    ownerId: userId,
+    images,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Farmhouse created successfully",
+    data: farmhouse,
+  });
+};
+
+const deleteFarmhouse = async (req, res) => {
+  const { farmhouseId } = req.params;
+  const { id: userId } = req.user;
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId });
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+  }
+
+  if (farmhouse.images && farmhouse.images.length > 0) {
+    await Promise.all(
+      farmhouse.images.map((img) => {
+        const key = img.url.split(".amazonaws.com/")[1];
+        return s3.send(
+          new DeleteObjectCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: key,
+          })
+        );
+      })
+    );
+  }
+
+  await farmhouse.deleteOne();
+
+  res.status(200).json({
+    success: true,
+    message: "Farmhouse and all associated images deleted successfully",
+  });
+};
+
+module.exports = {
+  createFarmhouse,
+  deleteFarmhouse,
+  getMyFarmhouses,
+};
