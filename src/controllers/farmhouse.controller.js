@@ -2,7 +2,7 @@ const moment = require("moment-timezone");
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { randomString } = require("../utils/stringUtils");
 const { Farmhouse } = require("../models/farmhouse");
-const s3 = require("../config/s3")();
+const createS3Client = require("../config/s3");
 
 const getMyFarmhouses = async (req, res) => {
   const { id: userId } = req.user;
@@ -20,6 +20,7 @@ const createFarmhouse = async (req, res) => {
   }
 
   const images = [];
+  const s3 = createS3Client();
 
   await Promise.all(
     files.map((file) => {
@@ -53,7 +54,7 @@ const createFarmhouse = async (req, res) => {
 };
 
 const deleteFarmhouse = async (req, res) => {
-  const { farmhouseId } = req.params;
+  const { id: farmhouseId } = req.params;
   const { id: userId } = req.user;
 
   const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId });
@@ -62,9 +63,12 @@ const deleteFarmhouse = async (req, res) => {
   }
 
   if (farmhouse.images && farmhouse.images.length > 0) {
+    const s3 = createS3Client();
+
     await Promise.all(
       farmhouse.images.map((img) => {
         const key = img.url.split(".amazonaws.com/")[1];
+
         return s3.send(
           new DeleteObjectCommand({
             Bucket: process.env.AWS_BUCKET_NAME,

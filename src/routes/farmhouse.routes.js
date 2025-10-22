@@ -14,7 +14,7 @@ const storage = multer.memoryStorage();
 const upload = multer({
   storage,
   fileFilter,
-  limits: { fileSize: sizeToBytes(5, "MB"), files: 1 },
+  limits: { fileSize: sizeToBytes(5, "MB"), files: 20 },
 });
 
 router.route("/")
