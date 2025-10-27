@@ -1,4 +1,3 @@
-const moment = require("moment-timezone");
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { randomString } = require("../utils/stringUtils");
 const { Farmhouse } = require("../models/farmhouse");
@@ -51,6 +50,10 @@ const createFarmhouse = async (req, res) => {
     message: "Farmhouse created successfully",
     data: farmhouse,
   });
+};
+
+const updateFarmhouse = async (req, res) => {
+  
 };
 
 const deleteFarmhouse = async (req, res) => {
