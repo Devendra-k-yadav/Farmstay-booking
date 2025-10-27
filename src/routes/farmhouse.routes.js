@@ -4,7 +4,7 @@ const router = express.Router();
 const validator = require("../middlewares/validator");
 const authenticateUser = require("../middlewares/auth");
 const validateMongoId = require("../middlewares/validateMongoId");
-const { validateFarmhouse } = require("../validations/farmhouse.validation");
+const { validateFarmhouse, validateUpdateFarmhouse } = require("../validations/farmhouse.validation");
 const farmhouseController = require("../controllers/farmhouse.controller");
 const fileFilter = require("../middlewares/imageFileFilter");
 const { sizeToBytes } = require("../utils/sizeUtils");
@@ -24,6 +24,7 @@ router.route("/mine")
   .get([authenticateUser], farmhouseController.getMyFarmhouses);
 
 router.route("/:id")
+  .patch([authenticateUser, validateMongoId(), validator(validateUpdateFarmhouse)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
 
 module.exports = router;

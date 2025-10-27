@@ -53,7 +53,40 @@ const createFarmhouse = async (req, res) => {
 };
 
 const updateFarmhouse = async (req, res) => {
-  
+  const { id: farmhouseId } = req.params;
+  const { id: userId } = req.user;
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false }).lean();
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+  }
+
+  if (req.body.location?.coordinates) {
+    farmhouse.location.coordinates = {
+      ...farmhouse.location.coordinates,
+      ...req.body.location.coordinates,
+    };
+
+    delete req.body.location.coordinates;
+  }
+
+  if (req.body.location) {
+    farmhouse.location = {
+      ...farmhouse.location,
+      ...req.body.location,
+    };
+
+    delete req.body.location;
+  }
+
+  Object.assign(farmhouse, req.body);
+  const updateFarmhouse = await Farmhouse.findByIdAndUpdate(farmhouseId, { $set: farmhouse }, { new: true });
+
+  res.json({
+    success: true,
+    message: "Farmhouse updated successfully",
+    data: updateFarmhouse,
+  });
 };
 
 const deleteFarmhouse = async (req, res) => {
@@ -92,6 +125,7 @@ const deleteFarmhouse = async (req, res) => {
 
 module.exports = {
   createFarmhouse,
+  updateFarmhouse,
   deleteFarmhouse,
   getMyFarmhouses,
 };
