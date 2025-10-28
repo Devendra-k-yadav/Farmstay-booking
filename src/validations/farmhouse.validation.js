@@ -88,4 +88,20 @@ const validateUpdateFarmhouse = (data) => {
   return schema.validate(data);
 };
 
-module.exports = { validateFarmhouse, validateUpdateFarmhouse };
+const validateFarmhouseImageId = (data) => {
+  const schema = Joi.object({
+    imageId: Joi.objectId().required().messages({
+      "any.required": "imageId is required",
+      "string.pattern.name": "Invalid imageId",
+    }),
+  });
+
+  return schema.validate(data);
+};
+
+module.exports = {
+  validateFarmhouse,
+  validateUpdateFarmhouse,
+  validateFarmhouseImageId,
+  validateFarmhouseImageId,
+};
