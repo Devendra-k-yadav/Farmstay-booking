@@ -52,8 +52,12 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["user", "owner", "admin"],
+      enum: ["user", "host", "admin"],
       default: "user",
+    },
+    kycVerified: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true }

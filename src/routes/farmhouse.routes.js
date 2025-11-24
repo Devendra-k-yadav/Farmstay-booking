@@ -6,7 +6,7 @@ const authenticateUser = require("../middlewares/auth");
 const validateMongoId = require("../middlewares/validateMongoId");
 const validateMongoIds = require("../middlewares/validateMongoIds");
 const farmhouseController = require("../controllers/farmhouse.controller");
-const fileFilter = require("../middlewares/imageFileFilter");
+const fileFilter = require("../middlewares/fileFilter");
 const { sizeToBytes } = require("../utils/sizeUtils");
 const {
   validateFarmhouse,
