@@ -29,9 +29,9 @@ router
   .get([authenticateUser], userKycController.getMyKycStatus);
 router
   .route("/submit")
-  .post([kycUpload, validator(validateCreateKyc)], userKycController.createKyc);
+  .post([authenticateUser, kycUpload, validator(validateCreateKyc)], userKycController.createKyc);
 router
   .route("/update")
-  .patch([kycUpload, validator(validateUpdateKyc)], userKycController.updateKyc);
+  .patch([authenticateUser, kycUpload, validator(validateUpdateKyc)], userKycController.updateKyc);
 
 module.exports = router;

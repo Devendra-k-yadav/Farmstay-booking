@@ -23,7 +23,7 @@ const validateUpdateKyc = (data) => {
       .valid(...KYC_DOCUMENT_TYPES)
       .optional(),
     documentNumber: Joi.string().trim().optional(),
-  }).min(1);
+  });
 
   return schema.validate(data);
 };

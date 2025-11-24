@@ -76,7 +76,7 @@ const logout = async (req, res) => {
     return res.status(404).json({ message: "Session not found or already logged out" });
   }
 
-  res.sendStatus(204);
+  res.status(200).json({ success: true, message: "Logout successful" });
 };
 
 module.exports = {

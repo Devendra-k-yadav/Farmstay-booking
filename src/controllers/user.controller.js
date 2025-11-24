@@ -22,7 +22,7 @@ const registerUser = async (req, res) => {
 
   await Otp.deleteOne({ _id: verifiedOtp._id });
   
-  newUser = _.pick(newUser.toObject(), ["_id", "firstName", "lastName", "email", "phone"]);
+  newUser = _.pick(newUser.toObject(), ["_id", "firstName", "lastName", "email", "phone", "role", "dateOfBirth"]);
 
   res.status(201).json({
     success: true,
