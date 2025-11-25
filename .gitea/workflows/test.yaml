@@ -21,9 +21,9 @@ jobs:
 
       - name: Create environment file
         run: |
-          echo "VAULT_ADDR=${{ secrets.VAULT_ADDR }}" >> .env
-          echo "VAULT_ROLE_ID=${{ secrets.VAULT_ROLE_ID }}" >> .env
-          echo "VAULT_SECRET_ID=${{ secrets.VAULT_SECRET_ID }}" >> .env
+          echo "VAULT_ADDR=${{ secrets.VAULT_ADDR }}" >> .env.vault
+          echo "VAULT_ROLE_ID=${{ secrets.VAULT_ROLE_ID }}" >> .env.vault
+          echo "VAULT_SECRET_ID=${{ secrets.VAULT_SECRET_ID }}" >> .env.vault
 
       - name: Sync the Project
         run: rsync -avz --delete "$PWD/" /home/ubuntu/booking/
