@@ -35,7 +35,7 @@ jobs:
       - name: Run the application
         run: |
           pm2 delete ecosystem.config.js --env test || true
-          pm2 delete ecosystem.config.js --env test
+          pm2 start ecosystem.config.js --env test 
         working-directory: /home/ubuntu/booking
 
   Slack-Notification:
