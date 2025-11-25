@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: "rent-a-desk",
+      name: "farmstay",
       script: "server.js",
       env_development: {
         NODE_ENV: "development",
