@@ -50,10 +50,10 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    role: {
-      type: String,
+    roles: {
+      type: [String],
       enum: ["user", "host", "admin"],
-      default: "user",
+      default: ["user"],
     },
     kycVerified: {
       type: Boolean,
@@ -62,6 +62,10 @@ const userSchema = new mongoose.Schema(
     isHostVerified: {
       type: Boolean,
       default: false,
+    },
+    hostOnboardingStep: {
+      type: Number,
+      default: 0,
     },
   },
   { timestamps: true }

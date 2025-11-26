@@ -4,12 +4,12 @@ const router = express.Router();
 const validator = require("../middlewares/validator");
 const authenticateUser = require("../middlewares/auth");
 const fileFilter = require("../middlewares/fileFilter");
-const userKycController = require("../controllers/user.kyc.controller");
+const kycController = require("../controllers/kyc.controller");
 const { sizeToBytes } = require("../utils/sizeUtils");
 const {
   validateCreateKyc,
   validateUpdateKyc,
-} = require("../validations/user.kyc.validation");
+} = require("../validations/kyc.validation");
 
 const storage = multer.memoryStorage();
 
@@ -26,12 +26,12 @@ const kycUpload = upload.fields([
 
 router
   .route("/status")
-  .get([authenticateUser], userKycController.getMyKycStatus);
+  .get([authenticateUser], kycController.getMyKycStatus);
 router
   .route("/submit")
-  .post([authenticateUser, kycUpload, validator(validateCreateKyc)], userKycController.createKyc);
+  .post([authenticateUser, kycUpload, validator(validateCreateKyc)], kycController.createKyc);
 router
   .route("/update")
-  .patch([authenticateUser, kycUpload, validator(validateUpdateKyc)], userKycController.updateKyc);
+  .patch([authenticateUser, kycUpload, validator(validateUpdateKyc)], kycController.updateKyc);
 
 module.exports = router;

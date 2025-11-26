@@ -4,8 +4,8 @@ const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");
 const authorizeRole = require("../../middlewares/authorizeRole");
 const validator = require("../../middlewares/validator");
-const adminKycController = require("../../controllers/admin/user.kyc.controller");
-const { validateUpdateKycByAdmin } = require("../../validations/user.kyc.validation");
+const adminKycController = require("../../controllers/admin/kyc.controller");
+const { validateUpdateKycByAdmin } = require("../../validations/kyc.validation");
 
 router.get("/", [authenticateUser, authorizeRole("admin")], adminKycController.getKycsList);
 router.get("/:userId", [authenticateUser, authorizeRole("admin"), validateMongoId("userId")], adminKycController.getKycDetails);
