@@ -92,7 +92,6 @@ const hostAccountSchema = new mongoose.Schema(
     aboutHost: {
       type: String,
       trim: true,
-      required: true,
       minlength: 10,
       maxlength: 1500,
     },

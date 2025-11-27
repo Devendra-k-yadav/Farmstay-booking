@@ -33,7 +33,7 @@ const validateCreateHostAccount = (data) => {
   const schema = Joi.object({
     address: addressSchema.required(),
     bankDetails: bankDetailsSchema.required(),
-    aboutHost: aboutHostSchema.required(),
+    aboutHost: aboutHostSchema.optional(),
   });
 
   return schema.validate(data);
@@ -44,7 +44,7 @@ const validateUpdateHostAccount = (data) => {
     address: addressSchema.optional(),
     bankDetails: bankDetailsSchema.optional(),
     aboutHost: Joi.string().trim().min(10).max(1500).optional(),
-  }).min(1);
+  });
 
   return schema.validate(data);
 };
