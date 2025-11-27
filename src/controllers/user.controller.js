@@ -1,5 +1,8 @@
 const _ = require("lodash");
 const { User } = require("../models/user");
+const { HostAccount } = require("../models/hostAccount");
+const { Farmhouse } = require("../models/farmhouse");
+const { KYC } = require("../models/kyc");
 const { Otp } = require("../models/otp");
 
 const registerUser = async (req, res) => {
@@ -22,7 +25,16 @@ const registerUser = async (req, res) => {
 
   await Otp.deleteOne({ _id: verifiedOtp._id });
   
-  newUser = _.pick(newUser.toObject(), ["_id", "firstName", "lastName", "email", "phone", "role", "dateOfBirth"]);
+  newUser = _.pick(newUser.toObject(), [
+    "_id",
+    "firstName",
+    "lastName",
+    "email",
+    "phone",
+    "role",
+    "dateOfBirth",
+    "hostOnboardingStep",
+  ]);
 
   res.status(201).json({
     success: true,
@@ -34,12 +46,60 @@ const registerUser = async (req, res) => {
 };
 
 const getMyProfile = async (req, res) => {
-  const { id: userId } = req.user;
+  const userId = req.user.id;
 
-  const user = await User.findById(userId).select("-password -__v").lean();
-  if (!user) return res.status(404).json({ success: false, message: "User not found." });
+  const user = await User.findById(userId)
+    .select("-password -__v")
+    .lean();
 
-  res.json({ success: true, data: user });
+  if (!user) return res.status(404).json({ success: false, message: "User not found" });
+  
+  if (user.isHostVerified === true) {
+    return res.json({
+      success: true,
+      data: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        phone: user.phone,
+        imageUrl: user.imageUrl,
+        roles: user.roles,
+        isHostVerified: true,
+        kycVerified: user.kycVerified,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+        hostAccount: null,
+        farmhouse: null,
+        userKyc: null,
+      },
+    });
+  }
+
+  const hostAccount = await HostAccount.findOne({ userId }).lean();
+  const farmhouse = await Farmhouse.findOne({ ownerId: userId, isDeleted: false }).lean();
+  const userKyc = await KYC.findOne({ userId }).lean();
+
+  res.json({
+    success: true,
+    data: {
+      id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      phone: user.phone,
+      imageUrl: user.imageUrl,
+      roles: user.roles,
+      hostOnboardingStep: user.hostOnboardingStep || 0,
+      isHostVerified: user.isHostVerified || false,
+      kycVerified: user.kycVerified || false,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      hostAccount,
+      farmhouse,
+      userKyc,
+    },
+  });
 };
 
 module.exports = {

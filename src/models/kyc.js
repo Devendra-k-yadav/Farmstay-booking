@@ -42,4 +42,4 @@ const userKycSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-module.exports.UserKYC = mongoose.model("UserKYC", userKycSchema);
+module.exports.KYC = mongoose.model("Kyc", userKycSchema);

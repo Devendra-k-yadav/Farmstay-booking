@@ -15,6 +15,9 @@ const error = (err, req, res, next) => {
 
     if (err.code === "LIMIT_FILE_COUNT")
       return res.status(400).json({ success: false, message: "file limit reached" });
+
+    if (err.code === "MISSING_FIELD_NAME")
+      return res.status(400).json({ success: false, message: "Invalid upload: Missing file field name" });
   }
 
   return res.status(500).json({ success: false, message: "Internal server error" });

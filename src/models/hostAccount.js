@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const hostProfileSchema = new mongoose.Schema(
+const hostAccountSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -15,6 +15,7 @@ const hostProfileSchema = new mongoose.Schema(
       line1: {
         type: String,
         trim: true,
+        required: true,
         minlength: 3,
         maxlength: 200,
       },
@@ -26,23 +27,27 @@ const hostProfileSchema = new mongoose.Schema(
       city: {
         type: String,
         trim: true,
+        required: true,
         minlength: 2,
         maxlength: 100,
       },
       state: {
         type: String,
+        required: true,
         trim: true,
         minlength: 2,
         maxlength: 100,
       },
       country: {
         type: String,
+        required: true,
         trim: true,
         minlength: 2,
         maxlength: 100,
       },
       zipCode: {
         type: String,
+        required: true,
         trim: true,
         minlength: 3,
         maxlength: 15,
@@ -54,12 +59,14 @@ const hostProfileSchema = new mongoose.Schema(
       accountHolderName: {
         type: String,
         trim: true,
+        required: true,
         minlength: 3,
         maxlength: 150,
       },
       accountNumber: {
         type: String,
         trim: true,
+        required: true,
         minlength: 5,
         maxlength: 30,
         match: /^[0-9]{5,30}$/, // only numbers
@@ -67,6 +74,7 @@ const hostProfileSchema = new mongoose.Schema(
       ifscCode: {
         type: String,
         trim: true,
+        required: true,
         minlength: 4,
         maxlength: 20,
         match: /^[A-Z]{4}0[A-Z0-9]{6}$/i, // stricter but optional
@@ -74,6 +82,7 @@ const hostProfileSchema = new mongoose.Schema(
       bankName: {
         type: String,
         trim: true,
+        required: true,
         minlength: 2,
         maxlength: 100,
       },
@@ -83,18 +92,22 @@ const hostProfileSchema = new mongoose.Schema(
     aboutHost: {
       type: String,
       trim: true,
+      required: true,
       minlength: 10,
       maxlength: 1500,
     },
 
-    // Verification status
     verificationStatus: {
       type: String,
-      enum: ["not_required", "completed"],
-      default: "not_required",
+      enum: ["pending", "approved", "rejected"],
+      default: "pending",
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
     },
   },
   { timestamps: true }
 );
 
-module.exports.HostProfile = mongoose.model("HostProfile", hostProfileSchema);
+module.exports.HostAccount = mongoose.model("HostAccount", hostAccountSchema);

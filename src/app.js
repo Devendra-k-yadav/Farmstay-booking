@@ -9,8 +9,10 @@ const verifyHeaders = require("./middlewares/verifyHeaders");
 const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.routes");
-const kycRoute = require("./routes/kyc.routes");
-const farmhouseRoute = require("./routes/farmhouse.routes");
+
+// host routes
+const hostFarmhouseRoute = require("./routes/host/farmhouse.route");
+const hostKycRoute = require("./routes/host/kyc.routes");
 
 // admin routes
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -32,9 +34,12 @@ if (process.env.NODE_ENV === "development") {
 app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
-app.use("/api/farmhouse", farmhouseRoute);
-app.use("/api/kyc", kycRoute);
 
+// host API's
+app.use("/api/host/kyc", hostKycRoute);
+app.use("/api/host/farmhouse", hostFarmhouseRoute);
+
+// admin API's
 app.use("/api/admin/kyc", adminUserKycRoute);
 
 // Global error handler

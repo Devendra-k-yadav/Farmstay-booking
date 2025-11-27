@@ -1,13 +1,13 @@
-const { UserKYC } = require("../models/userKyc");
-const { User } = require("../models/user");
-const { randomString } = require("../utils/stringUtils");
-const createS3Client = require("../config/s3");
+const { KYC } = require("../../models/kyc");
+const { User } = require("../../models/user");
+const { randomString } = require("../../utils/stringUtils");
+const createS3Client = require("../../config/s3");
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 
 const getMyKycStatus = async (req, res) => {
   const { id: userId } = req.user;
 
-  const kyc = await UserKYC.findOne({ userId }).lean();
+  const kyc = await KYC.findOne({ userId }).lean();
   const user = await User.findById(userId).lean();
 
   if (!kyc) {
@@ -50,7 +50,7 @@ const createKyc = async (req, res) => {
     return res.status(400).json({ success: false, message: "Back image is required" });
   }
 
-  const existingKyc = await UserKYC.findOne({ userId });
+  const existingKyc = await KYC.findOne({ userId });
 
   if (existingKyc) {
     return res.status(400).json({ success: false, message: "KYC already submitted. Please update instead." });
@@ -82,7 +82,7 @@ const createKyc = async (req, res) => {
   );
   const backImageUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${backKey}`;
 
-  const kyc = await UserKYC.create({
+  const kyc = await KYC.create({
     userId,
     documentType,
     documentNumber,
@@ -90,6 +90,8 @@ const createKyc = async (req, res) => {
     backImageUrl,
     status: "pending",
   });
+
+  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 3 });
 
   res.status(201).json({
     success: true,
@@ -103,7 +105,7 @@ const updateKyc = async (req, res) => {
   const { documentType, documentNumber } = req.body;
   const { frontImage, backImage } = req.files;
 
-  const kyc = await UserKYC.findOne({ userId });
+  const kyc = await KYC.findOne({ userId });
   if (!kyc) {
     return res.status(404).json({ success: false, message: "KYC not found. Please submit KYC first." });
   }

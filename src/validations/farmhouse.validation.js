@@ -1,89 +1,53 @@
 const Joi = require("joi");
 
-// Capacity details schema (shared)
-const capacityDetailsSchema = Joi.object({
-  adults: Joi.number().integer().min(1).max(20).required(),
-  children: Joi.number().integer().min(0).max(15).required(),
-  infants: Joi.number().integer().min(0).max(10).required(),
-  pets: Joi.number().integer().min(0).max(5).required(),
-});
-
-// Location schema for create (lat/lng required)
 const locationSchema = Joi.object({
-  address: Joi.string().trim().required(),
-  city: Joi.string().trim().required(),
-  state: Joi.string().trim().required(),
-  country: Joi.string().trim().required(),
-  zipCode: Joi.string().optional(),
-  coordinates: Joi.object({
-    lat: Joi.number().required(),
-    lng: Joi.number().required(),
-  }).required(),
-});
+  address: Joi.string().trim().min(3).max(200).optional().allow(""),
+  city: Joi.string().trim().min(2).max(100).optional().allow(""),
+  state: Joi.string().trim().min(2).max(100).optional().allow(""),
+  country: Joi.string().trim().min(2).max(100).optional().allow(""),
+  zipCode: Joi.string().trim().min(3).max(15).optional().allow(""),
 
-// Location schema for update (lat/lng optional)
-const updateLocationSchema = Joi.object({
-  address: Joi.string().trim().optional(),
-  city: Joi.string().trim().optional(),
-  state: Joi.string().trim().optional(),
-  country: Joi.string().trim().optional(),
-  zipCode: Joi.string().optional(),
   coordinates: Joi.object({
-    lat: Joi.number().optional(),
-    lng: Joi.number().optional(),
+    lat: Joi.number().min(-90).max(90).optional(),
+    lng: Joi.number().min(-180).max(180).optional(),
   }).optional(),
 });
 
-// Common amenities
-const amenitiesList = [
-  "pool",
+const allowedAmenities = [
   "wifi",
-  "parking",
   "kitchen",
   "air_conditioning",
+  "heating",
   "tv",
-  "garden",
-  "bbq",
-  "pets_allowed",
-  "indoor_games",
+  "washer",
+  "dryer",
+  "free_parking",
+  "pool",
+  "hot_tub",
+  "gym",
+  "workspace",
+  "pet_friendly",
+  "smoking_allowed",
 ];
 
-// Create farmhouse validation
-const validateFarmhouse = (data) => {
-  const schema = Joi.object({
-    name: Joi.string().trim().min(3).max(100).required(),
-    description: Joi.string().trim().max(2000).optional(),
-    location: locationSchema.required(),
-    pricePerNight: Joi.number().min(0).required(),
-    capacityDetails: capacityDetailsSchema.required(),
-    amenities: Joi.array()
-      .items(Joi.string().valid(...amenitiesList))
-      .optional(),
-    status: Joi.string()
-      .valid("pending", "active", "inactive", "rejected")
-      .optional(),
-    isDeleted: Joi.boolean().optional(),
-  });
+const amenitiesSchema = Joi.array().items(Joi.string().valid(...allowedAmenities)).optional();
 
-  return schema.validate(data);
-};
+const validateFarmhouseStep = (data) => {
+  if (data.amenities && !Array.isArray(data.amenities)) {
+    data.amenities = [data.amenities];
+  }
 
-// Update farmhouse validation
-const validateUpdateFarmhouse = (data) => {
   const schema = Joi.object({
-    name: Joi.string().trim().min(3).max(100).optional(),
-    description: Joi.string().trim().max(2000).optional(),
-    location: updateLocationSchema.optional(),
+    name: Joi.string().trim().min(3).max(100).optional().allow(""),
+    description: Joi.string().trim().max(2000).optional().allow(""),
+    location: locationSchema.optional(),
     pricePerNight: Joi.number().min(0).optional(),
-    capacityDetails: capacityDetailsSchema.optional(),
-    amenities: Joi.array()
-      .items(Joi.string().valid(...amenitiesList))
-      .optional(),
-    status: Joi.string()
-      .valid("pending", "active", "inactive", "rejected")
-      .optional(),
-    isDeleted: Joi.boolean().optional(),
-  });
+    capacity: Joi.number().min(1).max(30).optional(),
+    bedrooms: Joi.number().min(0).max(20).optional(),
+    beds: Joi.number().min(0).max(50).optional(),
+    bathrooms: Joi.number().min(0).max(20).optional(),
+    amenities: amenitiesSchema,
+  }).min(1);
 
   return schema.validate(data);
 };
@@ -100,8 +64,6 @@ const validateFarmhouseImageId = (data) => {
 };
 
 module.exports = {
-  validateFarmhouse,
-  validateUpdateFarmhouse,
-  validateFarmhouseImageId,
+  validateFarmhouseStep,
   validateFarmhouseImageId,
 };

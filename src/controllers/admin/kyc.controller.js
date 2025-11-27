@@ -1,11 +1,11 @@
-const { UserKYC } = require("../../models/userKyc");
+const { KYC } = require("../../models/kyc");
 const { User } = require("../../models/user");
 
 const updateKycStatus = async (req, res) => {
   const { userId } = req.params;
   const { status, rejectionReason } = req.body;
 
-  const kyc = await UserKYC.findOne({ userId });
+  const kyc = await KYC.findOne({ userId });
   if (!kyc) return res.status(404).json({ success: false, message: "KYC record not found" });
   
   kyc.status = status;
@@ -24,7 +24,7 @@ const getKycsList = async (req, res) => {
   const limit = parseInt(pageSize);
   const skip = (page - 1) * limit;
 
-  const kycs = await UserKYC.find({ status })
+  const kycs = await KYC.find({ status })
     .populate("userId", "firstName lastName email phone")
     .skip(skip)
     .limit(limit)
@@ -41,7 +41,7 @@ const getKycsList = async (req, res) => {
     return obj;
   });
 
-  const total = await UserKYC.countDocuments({ status });
+  const total = await KYC.countDocuments({ status });
   const totalPages = Math.ceil(total / limit);
 
   const pagination = {
@@ -62,7 +62,7 @@ const getKycsList = async (req, res) => {
 const getKycDetails = async (req, res) => {
   const { userId } = req.params;
 
-  const kyc = await UserKYC.findOne({ userId })
+  const kyc = await KYC.findOne({ userId })
     .populate("userId", "firstName lastName email phone")
     .lean();
 

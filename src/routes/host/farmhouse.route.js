@@ -1,0 +1,41 @@
+const express = require("express");
+const multer = require("multer");
+const router = express.Router();
+const validator = require("../../middlewares/validator");
+const authenticateUser = require("../../middlewares/auth");
+const validateMongoId = require("../../middlewares/validateMongoId");
+const validateMongoIds = require("../../middlewares/validateMongoIds");
+const farmhouseController = require("../../controllers/host/farmhouse.controller");
+const fileFilter = require("../../middlewares/fileFilter");
+const { sizeToBytes } = require("../../utils/sizeUtils");
+const {
+  validateFarmhouseStep,
+  validateFarmhouseImageId,
+} = require("../../validations/farmhouse.validation");
+
+const storage = multer.memoryStorage();
+
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: sizeToBytes(10, "MB"), files: 20 },
+});
+
+router.route("/step1")
+  .post([authenticateUser, validator(validateFarmhouseStep)], farmhouseController.farmhouseStep1);
+
+router.route("/:id/step2")
+  .patch([authenticateUser, validateMongoId(), upload.array("images"), validator(validateFarmhouseStep)], farmhouseController.farmhouseStep2);
+
+router.route("/:id/images")
+  .post([authenticateUser, validateMongoId(), upload.array("images")], farmhouseController.addFarmhouseImages)
+  .delete([authenticateUser, validateMongoId(), validateMongoIds("imageIds")], farmhouseController.removeFarmhouseImages);
+
+router.route("/:id/images/primary")
+  .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseImageId)], farmhouseController.setPrimaryFarmhouseImage);
+
+router.route("/:id")
+  .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseStep)], farmhouseController.updateFarmhouse)
+  .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
+
+module.exports = router;

@@ -1,15 +1,15 @@
 const express = require("express");
 const multer = require("multer");
 const router = express.Router();
-const validator = require("../middlewares/validator");
-const authenticateUser = require("../middlewares/auth");
-const fileFilter = require("../middlewares/fileFilter");
-const kycController = require("../controllers/kyc.controller");
-const { sizeToBytes } = require("../utils/sizeUtils");
+const validator = require("../../middlewares/validator");
+const authenticateUser = require("../../middlewares/auth");
+const fileFilter = require("../../middlewares/fileFilter");
+const kycController = require("../../controllers/host/kyc.controller");
+const { sizeToBytes } = require("../../utils/sizeUtils");
 const {
   validateCreateKyc,
   validateUpdateKyc,
-} = require("../validations/kyc.validation");
+} = require("../../validations/kyc.validation");
 
 const storage = multer.memoryStorage();
 

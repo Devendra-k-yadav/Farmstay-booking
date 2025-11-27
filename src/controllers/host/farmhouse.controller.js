@@ -1,29 +1,69 @@
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
-const { randomString } = require("../utils/stringUtils");
-const { Farmhouse } = require("../models/farmhouse");
-const createS3Client = require("../config/s3");
+const { Farmhouse } = require("../../models/farmhouse");
+const { User } = require("../../models/user");
+const { randomString } = require("../../utils/stringUtils");
+const createS3Client = require("../../config/s3");
 
-const getMyFarmhouses = async (req, res) => {
-  const { id: userId } = req.user;
+const farmhouseStep1 = async (req, res) => {
+  const userId = req.user.id;
 
-  const farmhouses = await Farmhouse.find({ ownerId: userId });
-  res.json({ success: true, data: farmhouses });
+  const {
+    name,
+    location,
+    capacity,
+    bedrooms,
+    beds,
+    bathrooms,
+    pricePerNight
+  } = req.body;
+
+  const farmhouse = await Farmhouse.create({
+    ownerId: userId,
+    name,
+    location,
+    capacity,
+    bedrooms,
+    beds,
+    bathrooms,
+    pricePerNight,
+    status: "draft",
+  });
+
+  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 1 });
+
+  res.json({ success: true, data: farmhouse });
 };
 
-const createFarmhouse = async (req, res) => {
+const farmhouseStep2 = async (req, res) => {
+  const { id } = req.params;
   const { files } = req;
   const { id: userId } = req.user;
+  let { amenities, description } = req.body;
+
+  // 1. Normalize amenities[] from multipart
+  if (amenities && !Array.isArray(amenities)) {
+    amenities = [amenities];
+  }
+
+  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId });
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+  }
 
   if (!files || files.length === 0) {
-    return res.status(400).json({ success: false, message: "At least one image is required" });
+    return res.status(400).json({
+      success: false,
+      message: "At least one image is required"
+    });
   }
 
   const images = [];
   const s3 = createS3Client();
 
   await Promise.all(
-    files.map((file) => {
-      const imageName = `farmhouse/images/${randomString()}-${file.originalname}`;
+    files.map(async (file) => {
+      const imageName = `farmhouses/${id}/images/${randomString()}-${file.originalname}`;
+      
       const params = {
         Bucket: process.env.AWS_BUCKET_NAME,
         Key: imageName,
@@ -32,49 +72,29 @@ const createFarmhouse = async (req, res) => {
         ACL: "public-read",
       };
 
-      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
-      images.push({ url: imageUrl });
+      await s3.send(new PutObjectCommand(params));
 
-      return s3.send(new PutObjectCommand(params));
+      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+
+      images.push({ url: imageUrl });
     })
   );
 
-  const farmhouse = await Farmhouse.create({
-    ...req.body,
-    ownerId: userId,
-    images,
-  });
+  farmhouse.amenities = amenities || farmhouse.amenities;
+  farmhouse.description = description || farmhouse.description;
 
-  res.status(201).json({
-    success: true,
-    message: "Farmhouse created successfully",
-    data: farmhouse,
-  });
-};
+  // If no images earlier, set first one as primary
+  if (farmhouse.images.length === 0 && images.length > 0) {
+    images[0].isPrimary = true;
+  }
 
-const setPrimaryFarmhouseImage = async (req, res) => {
-  const { id: farmhouseId } = req.params;
-  const { id: userId } = req.user;
-  const { imageId } = req.body;
-
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
-
-  if (!farmhouse)
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-
-  const image = farmhouse.images.id(imageId);
-  if (!image) return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
-
-  farmhouse.images.forEach((img) => (img.isPrimary = false));
-  image.isPrimary = true;
-
+  farmhouse.images.push(...images);
+  farmhouse.status = "pending";
   await farmhouse.save();
 
-  res.json({
-    success: true,
-    message: "Primary image updated successfully",
-    data: farmhouse,
-  });
+  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 2 });
+
+  res.json({ success: true, data: farmhouse });
 };
 
 const updateFarmhouse = async (req, res) => {
@@ -127,6 +147,31 @@ const updateFarmhouse = async (req, res) => {
   });
 };
 
+const setPrimaryFarmhouseImage = async (req, res) => {
+  const { id: farmhouseId } = req.params;
+  const { id: userId } = req.user;
+  const { imageId } = req.body;
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
+
+  if (!farmhouse)
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+
+  const image = farmhouse.images.id(imageId);
+  if (!image) return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
+
+  farmhouse.images.forEach((img) => (img.isPrimary = false));
+  image.isPrimary = true;
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Primary image updated successfully",
+    data: farmhouse,
+  });
+};
+
 const addFarmhouseImages = async (req, res) => {
   const { id: farmhouseId } = req.params;
   const { id: userId } = req.user;
@@ -146,7 +191,7 @@ const addFarmhouseImages = async (req, res) => {
 
   await Promise.all(
     files.map(async (file) => {
-      const key = `farmhouse/images/${randomString()}-${file.originalname}`;
+      const key = `farmhouses/${farmhouseId}/images/${randomString()}-${file.originalname}`;
       const params = {
         Bucket: process.env.AWS_BUCKET_NAME,
         Key: key,
@@ -214,37 +259,18 @@ const deleteFarmhouse = async (req, res) => {
     return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
   }
 
-  if (farmhouse.images && farmhouse.images.length > 0) {
-    const s3 = createS3Client();
+  farmhouse.isDeleted = true;
+  await farmhouse.save();
 
-    await Promise.all(
-      farmhouse.images.map((img) => {
-        const key = img.url.split(".amazonaws.com/")[1];
-
-        return s3.send(
-          new DeleteObjectCommand({
-            Bucket: process.env.AWS_BUCKET_NAME,
-            Key: key,
-          })
-        );
-      })
-    );
-  }
-
-  await farmhouse.deleteOne();
-
-  res.status(200).json({
-    success: true,
-    message: "Farmhouse and all associated images deleted successfully",
-  });
+  res.json({ success: true, message: "Farmhouse deleted successfully" });
 };
 
 module.exports = {
-  createFarmhouse,
+  farmhouseStep1,
+  farmhouseStep2,
   updateFarmhouse,
+  setPrimaryFarmhouseImage,
   addFarmhouseImages,
   removeFarmhouseImages,
-  setPrimaryFarmhouseImage,
   deleteFarmhouse,
-  getMyFarmhouses,
 };

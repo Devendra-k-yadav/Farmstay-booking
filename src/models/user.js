@@ -74,7 +74,7 @@ const userSchema = new mongoose.Schema(
 userSchema.methods.generateAccessToken = function () {
   const payload = {
     id: this._id,
-    role: this.role,
+    roles: this.roles,
   };
 
   return jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, {
@@ -85,7 +85,7 @@ userSchema.methods.generateAccessToken = function () {
 userSchema.methods.generateRefreshToken = async function () {
   const payload = {
     id: this._id,
-    role: this.role,
+    roles: this.roles,
   };
 
   const token = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, {
