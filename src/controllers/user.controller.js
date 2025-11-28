@@ -31,7 +31,7 @@ const registerUser = async (req, res) => {
     "lastName",
     "email",
     "phone",
-    "role",
+    "roles",
     "dateOfBirth",
     "hostOnboardingStep",
   ]);
@@ -48,9 +48,7 @@ const registerUser = async (req, res) => {
 const getMyProfile = async (req, res) => {
   const userId = req.user.id;
 
-  const user = await User.findById(userId)
-    .select("-password -__v")
-    .lean();
+  const user = await User.findById(userId).lean();
 
   if (!user) return res.status(404).json({ success: false, message: "User not found" });
   
@@ -63,6 +61,7 @@ const getMyProfile = async (req, res) => {
         lastName: user.lastName,
         email: user.email,
         phone: user.phone,
+        roles: user.roles,
         imageUrl: user.imageUrl,
         roles: user.roles,
         isHostVerified: true,

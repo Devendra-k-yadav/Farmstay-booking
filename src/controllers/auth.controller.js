@@ -22,7 +22,7 @@ const authenticateUser = async (req, res) => {
   
   await Otp.deleteOne(filter);
     
-  user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone"]);
+  user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone", "roles"]);
   
   res.status(201).json({
     success: true,

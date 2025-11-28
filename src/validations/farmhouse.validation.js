@@ -1,11 +1,11 @@
 const Joi = require("joi");
 
 const locationSchema = Joi.object({
-  address: Joi.string().trim().min(3).max(200).optional().allow(""),
-  city: Joi.string().trim().min(2).max(100).optional().allow(""),
-  state: Joi.string().trim().min(2).max(100).optional().allow(""),
-  country: Joi.string().trim().min(2).max(100).optional().allow(""),
-  zipCode: Joi.string().trim().min(3).max(15).optional().allow(""),
+  address: Joi.string().trim().min(3).max(200).optional(),
+  city: Joi.string().trim().min(2).max(100).optional(),
+  state: Joi.string().trim().min(2).max(100).optional(),
+  country: Joi.string().trim().min(2).max(100).optional(),
+  zipCode: Joi.string().trim().min(3).max(15).optional(),
 
   coordinates: Joi.object({
     lat: Joi.number().min(-90).max(90).optional(),
@@ -38,8 +38,8 @@ const validateFarmhouseStep = (data) => {
   }
 
   const schema = Joi.object({
-    name: Joi.string().trim().min(3).max(100).optional().allow(""),
-    description: Joi.string().trim().max(2000).optional().allow(""),
+    name: Joi.string().trim().min(3).max(100).optional(),
+    description: Joi.string().trim().max(2000).optional(),
     location: locationSchema.optional(),
     pricePerNight: Joi.number().min(0).optional(),
     capacity: Joi.number().min(1).max(30).optional(),
