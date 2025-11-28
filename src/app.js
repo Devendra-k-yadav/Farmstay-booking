@@ -13,7 +13,7 @@ const authRoute = require("./routes/auth.routes");
 // host routes
 const hostFarmhouseRoute = require("./routes/host/farmhouse.route");
 const hostKycRoute = require("./routes/host/kyc.routes");
-const hostAccountRoute = require("./routes/host/account.route");
+const hostPayoutRoute = require("./routes/host/payout.route");
 
 // admin routes
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -38,7 +38,7 @@ app.use("/api/auth", authRoute);
 
 // host API's
 app.use("/api/host/kyc", hostKycRoute);
-app.use("/api/host/account", hostAccountRoute);
+app.use("/api/host/payout", hostPayoutRoute);
 app.use("/api/host/farmhouse", hostFarmhouseRoute);
 
 // admin API's

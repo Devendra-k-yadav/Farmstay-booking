@@ -1,6 +1,6 @@
 const _ = require("lodash");
 const { User } = require("../models/user");
-const { HostAccount } = require("../models/hostAccount");
+const { PayoutAccount } = require("../models/payout.account");
 const { Farmhouse } = require("../models/farmhouse");
 const { KYC } = require("../models/kyc");
 const { Otp } = require("../models/otp");
@@ -69,14 +69,14 @@ const getMyProfile = async (req, res) => {
         isHostVerified: user.isHostVerified,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
-        hostAccount: null,
+        payoutAccount: null,
         farmhouse: null,
         userKyc: null,
       },
     });
   }
 
-  const hostAccount = await HostAccount.findOne({ userId }).lean();
+  const payoutAccount = await PayoutAccount.findOne({ userId }).lean();
   const farmhouse = await Farmhouse.findOne({ ownerId: userId, isDeleted: false }).lean();
   const userKyc = await KYC.findOne({ userId }).lean();
 
@@ -96,7 +96,7 @@ const getMyProfile = async (req, res) => {
       isHostVerified: user.isHostVerified,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
-      hostAccount,
+      payoutAccount,
       farmhouse,
       userKyc,
     },
