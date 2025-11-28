@@ -4,19 +4,22 @@ const { User } = require("../../models/user");
 const createHostAccount = async (req, res) => {
   const { id: userId } = req.user;
 
-  const profile = await HostAccount.findOneAndUpdate(
-    { userId },
-    {
-      address: req.body.address,
-      bankDetails: req.body.bankDetails,
-      aboutHost: req.body.aboutHost,
-    },
-    { upsert: true, new: true }
-  );
+  const existingHostAccount = await HostAccount.findOne({ userId });
+
+  if (existingHostAccount) {
+    return res.status(400).json({ success: false, message: "Host account already submitted. Please update instead." });
+  }
+
+  const hostAccount = await HostAccount.create({
+    userId,
+    address: req.body.address,
+    bankDetails: req.body.bankDetails,
+    aboutHost: req.body.aboutHost,
+  });
 
   await User.findByIdAndUpdate(userId, { hostOnboardingStep: 4 });
 
-  res.json({ success: true, data: profile });
+  res.json({ success: true, data: hostAccount });
 };
 
 const updateHostAccount = async (req, res) => {
