@@ -1,6 +1,5 @@
 const allowedOrigins = [
   "http://localhost:3000",
-  "https://ee847306feea.ngrok-free.app", // temporary ngrok
 ];
 
 const corsOptions = {
