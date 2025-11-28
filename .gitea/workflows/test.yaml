@@ -1,0 +1,87 @@
+name: Build the Nodejs for test
+
+# Here this dev.yaml file is only used for deploy application in ec2 instance
+
+on:
+  push:
+    branches:
+      - test
+      - devops
+    paths-ignore:
+      - "**/*.md"
+
+jobs:
+  Build:
+    runs-on: developer
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@v4.2.1
+        with:
+          fetch-depth: "1"
+
+      - name: Create environment file
+        run: |
+          echo "VAULT_ADDR=${{ secrets.VAULT_ADDR }}" >> .env.vault
+          echo "VAULT_ROLE_ID=${{ secrets.VAULT_ROLE_ID }}" >> .env.vault
+          echo "VAULT_SECRET_ID=${{ secrets.VAULT_SECRET_ID }}" >> .env.vault
+
+      - name: Sync the Project
+        run: rsync -avz --delete "$PWD/" /home/ubuntu/booking/
+
+      - name: Build the Application
+        run: npm install
+        working-directory: /home/ubuntu/booking
+
+      - name: Run the application
+        run: |
+          pm2 delete ecosystem.config.js --env test || true
+          pm2 start ecosystem.config.js --env test 
+        working-directory: /home/ubuntu/booking
+
+  Slack-Notification:
+    runs-on: developer
+    needs: [Build]
+    if: failure()
+    steps:
+      - name: Slack Notification
+        run: |
+          echo "Sending Slack notification for failed build..."
+          curl -X POST -H 'Content-type: application/json' --data '{
+            "text": "Build Failed Notification",
+            "attachments": [
+              {
+                "fields": [
+                  {
+                    "title": "Commit ID",
+                    "value": "${{ github.sha }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Branch Name",
+                    "value": "${{ github.ref }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Pushed By",
+                    "value": "${{ github.actor }}",
+                    "short": true
+                  },
+                  {
+                    "title": "GitHub URL",
+                    "value": "${{ github.server_url }}/${{ github.repository }}",
+                    "short": false
+                  },
+                  {
+                    "title": "Build ID",
+                    "value": "${{ github.run_id }}",
+                    "short": true
+                  },
+                  {
+                    "title": "Job URL",
+                    "value": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+                    "short": false
+                  }
+                ]
+              }
+            ]
+          }' ${{ secrets.SLACK_WEBHOOK_URL }}
