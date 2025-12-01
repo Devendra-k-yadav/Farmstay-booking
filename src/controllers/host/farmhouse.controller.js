@@ -5,8 +5,7 @@ const { randomString } = require("../../utils/stringUtils");
 const createS3Client = require("../../config/s3");
 
 const farmhouseStep1 = async (req, res) => {
-  const userId = req.user.id;
-
+  const { id: userId } = req.user;
   const {
     name,
     location,
@@ -14,24 +13,58 @@ const farmhouseStep1 = async (req, res) => {
     bedrooms,
     beds,
     bathrooms,
-    pricePerNight
+    pricePerNight,
   } = req.body;
 
-  const farmhouse = await Farmhouse.create({
-    ownerId: userId,
-    name,
-    location,
-    capacity,
-    bedrooms,
-    beds,
-    bathrooms,
-    pricePerNight,
-    status: "draft",
+  // Fetch user onboarding step
+  const user = await User.findById(userId).lean();
+  if (!user) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+
+  let farmhouse;
+
+  if (user.hostOnboardingStep === 0) {
+    farmhouse = await Farmhouse.create({
+      ownerId: userId,
+      name,
+      location,
+      capacity,
+      bedrooms,
+      beds,
+      bathrooms,
+      pricePerNight,
+      status: "draft",
+    });
+
+    await User.findByIdAndUpdate(userId, { hostOnboardingStep: 1 });
+
+    return res.json({ success: true, message: "Farmhouse step 1 created", data: farmhouse });
+  }
+
+  farmhouse = await Farmhouse.findOneAndUpdate(
+    { ownerId: userId, status: "draft" },
+    {
+      name,
+      location,
+      capacity,
+      bedrooms,
+      beds,
+      bathrooms,
+      pricePerNight,
+    },
+    { new: true }
+  );
+
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Farmhouse not found for update" });
+  }
+
+  return res.json({
+    success: true,
+    message: "Farmhouse step 1 updated",
+    data: farmhouse,
   });
-
-  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 1 });
-
-  res.json({ success: true, data: farmhouse });
 };
 
 const farmhouseStep2 = async (req, res) => {
@@ -50,35 +83,30 @@ const farmhouseStep2 = async (req, res) => {
     return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
   }
 
-  if (!files || files.length === 0) {
-    return res.status(400).json({
-      success: false,
-      message: "At least one image is required"
-    });
-  }
-
   const images = [];
-  const s3 = createS3Client();
+  if (files && files.length > 0) {
+    const s3 = createS3Client();
 
-  await Promise.all(
-    files.map(async (file) => {
-      const imageName = `farmhouses/${id}/images/${randomString()}-${file.originalname}`;
-      
-      const params = {
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: imageName,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-        ACL: "public-read",
-      };
+    await Promise.all(
+      files.map(async (file) => {
+        const imageName = `farmhouses/${id}/images/${randomString()}-${file.originalname}`;
 
-      await s3.send(new PutObjectCommand(params));
+        const params = {
+          Bucket: process.env.AWS_BUCKET_NAME,
+          Key: imageName,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          ACL: "public-read",
+        };
 
-      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+        await s3.send(new PutObjectCommand(params));
 
-      images.push({ url: imageUrl });
-    })
-  );
+        const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+
+        images.push({ url: imageUrl });
+      })
+    );
+  }
 
   farmhouse.amenities = amenities || farmhouse.amenities;
   farmhouse.description = description || farmhouse.description;

@@ -9,7 +9,9 @@ const farmhouseController = require("../../controllers/host/farmhouse.controller
 const fileFilter = require("../../middlewares/fileFilter");
 const { sizeToBytes } = require("../../utils/sizeUtils");
 const {
-  validateFarmhouseStep,
+  validateFarmhouseStep1,
+  validateFarmhouseStep2,
+  validateFarmhouseUpdate,
   validateFarmhouseImageId,
 } = require("../../validations/farmhouse.validation");
 
@@ -22,10 +24,10 @@ const upload = multer({
 });
 
 router.route("/step1")
-  .post([authenticateUser, validator(validateFarmhouseStep)], farmhouseController.farmhouseStep1);
+  .post([authenticateUser, validator(validateFarmhouseStep1)], farmhouseController.farmhouseStep1);
 
 router.route("/:id/step2")
-  .patch([authenticateUser, validateMongoId(), upload.array("images"), validator(validateFarmhouseStep)], farmhouseController.farmhouseStep2);
+  .patch([authenticateUser, validateMongoId(), upload.array("images"), validator(validateFarmhouseStep2)], farmhouseController.farmhouseStep2);
 
 router.route("/:id/images")
   .post([authenticateUser, validateMongoId(), upload.array("images")], farmhouseController.addFarmhouseImages)
@@ -35,7 +37,7 @@ router.route("/:id/images/primary")
   .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseImageId)], farmhouseController.setPrimaryFarmhouseImage);
 
 router.route("/:id")
-  .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseStep)], farmhouseController.updateFarmhouse)
+  .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseUpdate)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
 
 module.exports = router;

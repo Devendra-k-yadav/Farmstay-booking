@@ -1,17 +1,31 @@
 const Joi = require("joi");
 
 const locationSchema = Joi.object({
-  address: Joi.string().trim().min(3).max(200).optional(),
-  city: Joi.string().trim().min(2).max(100).optional(),
-  state: Joi.string().trim().min(2).max(100).optional(),
-  country: Joi.string().trim().min(2).max(100).optional(),
-  zipCode: Joi.string().trim().min(3).max(15).optional(),
+  address: Joi.string().trim().min(3).max(200).required(),
+  city: Joi.string().trim().min(2).max(100).required(),
+  state: Joi.string().trim().min(2).max(100).required(),
+  country: Joi.string().trim().min(2).max(100).required(),
+  zipCode: Joi.string().trim().min(3).max(15).required(),
 
   coordinates: Joi.object({
     lat: Joi.number().min(-90).max(90).optional(),
     lng: Joi.number().min(-180).max(180).optional(),
   }).optional(),
 });
+
+const validateFarmhouseStep1 = (data) => {
+  const schema = Joi.object({
+    name: Joi.string().trim().min(3).max(100).required(),
+    location: locationSchema.required(),
+    pricePerNight: Joi.number().min(0).required(),
+    capacity: Joi.number().min(1).max(30).required(),
+    bedrooms: Joi.number().min(0).max(20).required(),
+    beds: Joi.number().min(0).max(50).required(),
+    bathrooms: Joi.number().min(0).max(20).required(),
+  });
+
+  return schema.validate(data);
+};
 
 const allowedAmenities = [
   "wifi",
@@ -30,24 +44,40 @@ const allowedAmenities = [
   "smoking_allowed",
 ];
 
-const amenitiesSchema = Joi.array().items(Joi.string().valid(...allowedAmenities)).optional();
+const amenitiesSchema = Joi.array()
+  .items(Joi.string().valid(...allowedAmenities))
+  .required();
 
-const validateFarmhouseStep = (data) => {
+const validateFarmhouseStep2 = (data) => {
   if (data.amenities && !Array.isArray(data.amenities)) {
-    data.amenities = [data.amenities];
+    data.amenities = [data.amenities]; // For form-data case
   }
 
   const schema = Joi.object({
+    amenities: amenitiesSchema,
+    description: Joi.string().trim().max(2000).required(),
+    images: Joi.array().optional(),
+  });
+
+  return schema.validate(data);
+};
+
+const validateFarmhouseUpdate = (data) => {
+  const schema = Joi.object({
     name: Joi.string().trim().min(3).max(100).optional(),
-    description: Joi.string().trim().max(2000).optional(),
     location: locationSchema.optional(),
     pricePerNight: Joi.number().min(0).optional(),
     capacity: Joi.number().min(1).max(30).optional(),
     bedrooms: Joi.number().min(0).max(20).optional(),
     beds: Joi.number().min(0).max(50).optional(),
     bathrooms: Joi.number().min(0).max(20).optional(),
-    amenities: amenitiesSchema,
-  }).min(1);
+    
+    amenities: Joi.array()
+    .items(Joi.string().valid(...allowedAmenities))
+    .optional(),
+    description: Joi.string().trim().max(2000).optional(),
+    images: Joi.array().items(Joi.string()).optional(),
+  }).min(1); // Must update at least one field
 
   return schema.validate(data);
 };
@@ -64,6 +94,8 @@ const validateFarmhouseImageId = (data) => {
 };
 
 module.exports = {
-  validateFarmhouseStep,
+  validateFarmhouseStep1,
+  validateFarmhouseStep2,
+  validateFarmhouseUpdate,
   validateFarmhouseImageId,
 };
