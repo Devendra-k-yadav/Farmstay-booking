@@ -1,11 +1,11 @@
 const Joi = require("joi");
 
 const locationSchema = Joi.object({
-  address: Joi.string().trim().min(3).max(200).required(),
-  city: Joi.string().trim().min(2).max(100).required(),
-  state: Joi.string().trim().min(2).max(100).required(),
-  country: Joi.string().trim().min(2).max(100).required(),
-  zipCode: Joi.string().trim().min(3).max(15).required(),
+  address: Joi.string().trim().min(3).max(200).optional(),
+  city: Joi.string().trim().min(2).max(100).optional(),
+  state: Joi.string().trim().min(2).max(100).optional(),
+  country: Joi.string().trim().min(2).max(100).optional(),
+  zipCode: Joi.string().trim().min(3).max(15).optional(),
 
   coordinates: Joi.object({
     lat: Joi.number().min(-90).max(90).optional(),
