@@ -11,6 +11,7 @@ const { sizeToBytes } = require("../../utils/sizeUtils");
 const {
   validateFarmhouseStep1,
   validateFarmhouseStep2,
+  validateFarmhouseCreate,
   validateFarmhouseUpdate,
   validateFarmhouseImageId,
 } = require("../../validations/farmhouse.validation");
@@ -36,8 +37,14 @@ router.route("/:id/images")
 router.route("/:id/images/primary")
   .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseImageId)], farmhouseController.setPrimaryFarmhouseImage);
 
+router.route("/mine")
+  .get([authenticateUser], farmhouseController.getMyFarmhouses)
+
 router.route("/:id")
   .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseUpdate)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
+
+router.route("/")
+  .post([authenticateUser, upload.array("images"), validator(validateFarmhouseCreate)], farmhouseController.createFarmhouse);
 
 module.exports = router;

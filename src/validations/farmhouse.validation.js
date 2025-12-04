@@ -44,9 +44,7 @@ const allowedAmenities = [
   "smoking_allowed",
 ];
 
-const amenitiesSchema = Joi.array()
-  .items(Joi.string().valid(...allowedAmenities))
-  .required();
+const amenitiesSchema = Joi.array().items(Joi.string().valid(...allowedAmenities)).required();
 
 const validateFarmhouseStep2 = (data) => {
   if (data.amenities && !Array.isArray(data.amenities)) {
@@ -57,6 +55,24 @@ const validateFarmhouseStep2 = (data) => {
     amenities: amenitiesSchema,
     description: Joi.string().trim().max(2000).required(),
     images: Joi.array().optional(),
+  });
+
+  return schema.validate(data);
+};
+
+const validateFarmhouseCreate = (data) => {
+  const schema = Joi.object({
+    name: Joi.string().trim().min(3).max(100).required(),
+    location: locationSchema.required(),
+    pricePerNight: Joi.number().min(0).required(),
+    capacity: Joi.number().min(1).max(30).required(),
+    bedrooms: Joi.number().min(0).max(20).required(),
+    beds: Joi.number().min(0).max(50).required(),
+    bathrooms: Joi.number().min(0).max(20).required(),
+    amenities: Joi.array()
+    .items(Joi.string().valid(...allowedAmenities))
+    .required(),
+    description: Joi.string().trim().max(2000).required(),
   });
 
   return schema.validate(data);
@@ -96,6 +112,7 @@ const validateFarmhouseImageId = (data) => {
 module.exports = {
   validateFarmhouseStep1,
   validateFarmhouseStep2,
+  validateFarmhouseCreate,
   validateFarmhouseUpdate,
   validateFarmhouseImageId,
 };

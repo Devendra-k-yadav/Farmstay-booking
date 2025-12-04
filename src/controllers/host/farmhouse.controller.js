@@ -89,7 +89,7 @@ const farmhouseStep2 = async (req, res) => {
 
     await Promise.all(
       files.map(async (file) => {
-        const imageName = `farmhouses/${id}/images/${randomString()}-${file.originalname}`;
+        const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname}`;
 
         const params = {
           Bucket: process.env.AWS_BUCKET_NAME,
@@ -123,6 +123,49 @@ const farmhouseStep2 = async (req, res) => {
   await User.findByIdAndUpdate(userId, { hostOnboardingStep: 2 });
 
   res.json({ success: true, data: farmhouse });
+};
+
+const createFarmhouse = async (req, res) => {
+  const { files } = req;
+  const { id: userId } = req.user;
+
+  if (!files || files.length === 0) {
+    return res.status(400).json({ success: false, message: "At least one image is required" });
+  }
+
+  const images = [];
+  const s3 = createS3Client();
+
+  await Promise.all(
+    files.map((file) => {
+      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname}`;
+
+      const params = {
+        Bucket: process.env.AWS_BUCKET_NAME,
+        Key: imageName,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+        ACL: "public-read",
+      };
+
+      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+      images.push({ url: imageUrl });
+
+      return s3.send(new PutObjectCommand(params));
+    })
+  );
+
+  const farmhouse = await Farmhouse.create({
+    ...req.body,
+    ownerId: userId,
+    images,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Farmhouse created successfully",
+    data: farmhouse,
+  });
 };
 
 const updateFarmhouse = async (req, res) => {
@@ -293,12 +336,21 @@ const deleteFarmhouse = async (req, res) => {
   res.json({ success: true, message: "Farmhouse deleted successfully" });
 };
 
+const getMyFarmhouses = async (req, res) => {
+  const { id: userId } = req.user;
+
+  const farmhouses = await Farmhouse.find({ ownerId: userId });
+  res.json({ success: true, data: farmhouses });
+};
+
 module.exports = {
   farmhouseStep1,
   farmhouseStep2,
+  createFarmhouse,
   updateFarmhouse,
   setPrimaryFarmhouseImage,
   addFarmhouseImages,
   removeFarmhouseImages,
   deleteFarmhouse,
+  getMyFarmhouses,
 };
