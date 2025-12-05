@@ -11,12 +11,14 @@ const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.routes");
 
 // host routes
-const hostFarmhouseRoute = require("./routes/host/farmhouse.route");
+const hostFarmhouseRoute = require("./routes/host/farmhouse.routes");
 const hostKycRoute = require("./routes/host/kyc.routes");
-const hostPayoutRoute = require("./routes/host/payout.route");
+const hostPayoutRoute = require("./routes/host/payout.routes");
 
 // admin routes
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
+const adminPayoutRoute = require("./routes/admin/payout.routes");
+const adminFarmhouseRoute = require("./routes/admin/farmhouse.routes");
 
 const app = express();
 
@@ -43,6 +45,8 @@ app.use("/api/host/farmhouse", hostFarmhouseRoute);
 
 // admin API's
 app.use("/api/admin/kyc", adminUserKycRoute);
+app.use("/api/admin/payout", adminPayoutRoute);
+app.use("/api/admin/farmhouse", adminFarmhouseRoute);
 
 // Global error handler
 app.use(errorHandler);

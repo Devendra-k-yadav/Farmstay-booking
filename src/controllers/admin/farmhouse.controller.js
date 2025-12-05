@@ -75,7 +75,8 @@ const updateFarmhouseStatus = async (req, res) => {
 
   // If approved → activate listing
   if (status === "approved") {
-    farmhouse.status = "active"; // or "active" based on your schema
+    farmhouse.status = "active";
+    await User.findByIdAndUpdate(userId, { isHostVerified: true });
   }
 
   await farmhouse.save();

@@ -1,4 +1,4 @@
-const { PayoutAccount } = require("../../models/payout.account");
+const { PayoutAccount } = require("../../models/payoutAccount");
 const { User } = require("../../models/user");
 
 const createPayoutAccount = async (req, res) => {

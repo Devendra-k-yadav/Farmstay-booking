@@ -1,6 +1,7 @@
 const express = require("express");
 const multer = require("multer");
 const router = express.Router();
+
 const validator = require("../../middlewares/validator");
 const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");

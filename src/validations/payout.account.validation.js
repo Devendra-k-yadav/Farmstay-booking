@@ -25,4 +25,21 @@ const validateUpdatePayout = (data) => {
   }).min(1).validate(data);
 };
 
-module.exports = { validateCreatePayout, validateUpdatePayout };
+const validatePayoutStatusUpdate = (data) => {
+  const schema = Joi.object({
+    status: Joi.string().valid("pending", "approved", "rejected").required(),
+    rejectionReason: Joi.string().trim().allow(null, "").when("status", {
+      is: "rejected",
+      then: Joi.required(),
+      otherwise: Joi.optional(),
+    }),
+  });
+
+  return schema.validate(data);
+};
+
+module.exports = {
+  validateCreatePayout,
+  validateUpdatePayout,
+  validatePayoutStatusUpdate,
+};

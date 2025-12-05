@@ -1,6 +1,6 @@
 const _ = require("lodash");
 const { User } = require("../models/user");
-const { PayoutAccount } = require("../models/payout.account");
+const { PayoutAccount } = require("../models/payoutAccount");
 const { Farmhouse } = require("../models/farmhouse");
 const { KYC } = require("../models/kyc");
 const { Otp } = require("../models/otp");

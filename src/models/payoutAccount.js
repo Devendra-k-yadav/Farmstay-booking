@@ -43,7 +43,7 @@ const payoutAccountSchema = new mongoose.Schema(
       },
     },
 
-    verificationStatus: {
+    status: {
       type: String,
       enum: ["pending", "approved", "rejected"],
       default: "pending",

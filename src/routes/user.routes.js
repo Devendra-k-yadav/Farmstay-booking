@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+
 const validator = require("../middlewares/validator");
 const authenticateUser = require("../middlewares/auth");
 const { validateUserRegistration } = require("../validations/user.validation");

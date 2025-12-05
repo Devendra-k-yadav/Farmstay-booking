@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+
 const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");
 const authorizeRole = require("../../middlewares/authorizeRole");
