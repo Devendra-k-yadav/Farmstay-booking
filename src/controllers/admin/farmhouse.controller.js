@@ -103,7 +103,10 @@ const updateFarmhouseStatus = async (req, res) => {
   if (status === "approved") {
     farmhouse.status = "active"; // listing goes live
 
-    await User.findByIdAndUpdate(ownerId, { isHostVerified: true });
+    const user = await User.findById(ownerId);
+    if (user && !user.isHostVerified) {
+      await User.findByIdAndUpdate(ownerId, { isHostVerified: true });
+    }
   }
 
   await farmhouse.save();
