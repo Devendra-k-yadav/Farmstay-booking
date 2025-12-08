@@ -9,6 +9,7 @@ const verifyHeaders = require("./middlewares/verifyHeaders");
 const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.routes");
+const permissionMasterRoute = require("./routes/permission.master.routes");
 
 // host routes
 const hostFarmhouseRoute = require("./routes/host/farmhouse.routes");
@@ -19,6 +20,7 @@ const hostPayoutRoute = require("./routes/host/payout.routes");
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
 const adminPayoutRoute = require("./routes/admin/payout.routes");
 const adminFarmhouseRoute = require("./routes/admin/farmhouse.routes");
+const adminPermissionMasterRoute = require("./routes/admin/permission.master.routes");
 
 const app = express();
 
@@ -37,6 +39,7 @@ if (process.env.NODE_ENV === "development") {
 app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
+app.use("/api/permissions", permissionMasterRoute);
 
 // host API's
 app.use("/api/host/kyc", hostKycRoute);
@@ -47,6 +50,7 @@ app.use("/api/host/farmhouse", hostFarmhouseRoute);
 app.use("/api/admin/kyc", adminUserKycRoute);
 app.use("/api/admin/payout", adminPayoutRoute);
 app.use("/api/admin/farmhouse", adminFarmhouseRoute);
+app.use("/api/admin/permissions", adminPermissionMasterRoute);
 
 // Global error handler
 app.use(errorHandler);

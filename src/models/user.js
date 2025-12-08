@@ -11,6 +11,7 @@ const userSchema = new mongoose.Schema(
       minlength: 2,
       maxlength: 50,
     },
+
     lastName: {
       type: String,
       required: true,
@@ -18,10 +19,12 @@ const userSchema = new mongoose.Schema(
       minlength: 2,
       maxlength: 50,
     },
+
     dateOfBirth: {
       type: Date,
       required: true,
     },
+
     email: {
       type: String,
       minlength: 6,
@@ -31,6 +34,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
+
     phone: {
       type: String,
       minlength: 10,
@@ -39,6 +43,7 @@ const userSchema = new mongoose.Schema(
       sparse: true,
       trim: true,
     },
+
     imageUrl: {
       type: String,
       trim: true,
@@ -46,35 +51,69 @@ const userSchema = new mongoose.Schema(
       maxlength: 2048,
       default: null,
     },
+
     isActive: {
       type: Boolean,
       default: true,
     },
+
     roles: {
       type: [String],
-      enum: ["user", "host", "admin"],
+      enum: ["user", "host", "sub-host", "admin", "sub-admin"],
       default: ["user"],
     },
+
+    // Permission keys (only for sub-host & sub-admin)
+    permissions: {
+      type: [String],
+      default: [],
+    },
+
+    // To identify if the user is sub-admin or sub-host
+    isSubRole: {
+      type: Boolean,
+      default: false,
+    },
+
+    // If sub-role, who created them (admin/host)
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    // KYC for becoming host
     kycVerified: {
       type: Boolean,
       default: false,
     },
+
+    // After admin approves host onboarding
     isHostVerified: {
       type: Boolean,
       default: false,
     },
+
+    // Track onboarding progress
     hostOnboardingStep: {
       type: Number,
       default: 0,
+    },
+
+    permissionVersion: {
+      type: Number,
+      default: 1,
     },
   },
   { timestamps: true }
 );
 
 userSchema.methods.generateAccessToken = function () {
-  const payload = {
+  payload = {
     id: this._id,
     roles: this.roles,
+    isSubRole: this.isSubRole,
+    permissionVersion: this.permissionVersion,
   };
 
   return jwt.sign(payload, process.env.ACCESS_TOKEN_SECRET, {
@@ -83,9 +122,11 @@ userSchema.methods.generateAccessToken = function () {
 };
 
 userSchema.methods.generateRefreshToken = async function () {
-  const payload = {
+  payload = {
     id: this._id,
     roles: this.roles,
+    isSubRole: this.isSubRole,
+    permissionVersion: this.permissionVersion,
   };
 
   const token = jwt.sign(payload, process.env.REFRESH_TOKEN_SECRET, {
