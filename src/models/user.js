@@ -22,7 +22,6 @@ const userSchema = new mongoose.Schema(
 
     dateOfBirth: {
       type: Date,
-      required: true,
     },
 
     email: {
@@ -69,12 +68,6 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
 
-    // To identify if the user is sub-admin or sub-host
-    isSubRole: {
-      type: Boolean,
-      default: false,
-    },
-
     // If sub-role, who created them (admin/host)
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -109,10 +102,9 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.methods.generateAccessToken = function () {
-  payload = {
+  const payload = {
     id: this._id,
     roles: this.roles,
-    isSubRole: this.isSubRole,
     permissionVersion: this.permissionVersion,
   };
 
@@ -122,10 +114,9 @@ userSchema.methods.generateAccessToken = function () {
 };
 
 userSchema.methods.generateRefreshToken = async function () {
-  payload = {
+  const payload = {
     id: this._id,
     roles: this.roles,
-    isSubRole: this.isSubRole,
     permissionVersion: this.permissionVersion,
   };
 

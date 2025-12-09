@@ -2,12 +2,12 @@ const authorizeRole = (...allowedRoles) => {
   return (req, res, next) => {
     const userRoles = req.user.roles || [];
 
-    const hasPermission = userRoles.some((role) => allowedRoles.includes(role));
+    const hasRole = allowedRoles.some((allowedRole) => userRoles.includes(allowedRole));
 
-    if (!hasPermission) {
+    if (!hasRole) {
       return res.status(403).json({
         success: false,
-        message: "Forbidden: Access denied",
+        message: "Forbidden: You do not have the required role",
       });
     }
 

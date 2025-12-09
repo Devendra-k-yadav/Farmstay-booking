@@ -5,7 +5,9 @@ const validateUserRegistration = (data) => {
     firstName: Joi.string().trim().min(2).max(50).required(),
     lastName: Joi.string().trim().min(2).max(50).required(),
     dateOfBirth: Joi.date().iso().required(),
-    phone: Joi.string().pattern(/^[0-9]{10}$/).optional(),
+    phone: Joi.string()
+      .pattern(/^[0-9]{10}$/)
+      .optional(),
     email: Joi.string().email().min(6).max(254).optional(),
   })
     .xor("email", "phone")
@@ -17,6 +19,20 @@ const validateUserRegistration = (data) => {
   return schema.validate(data);
 };
 
+const validateCreateSubUser = (data) => {
+  const schema = Joi.object({
+    firstName: Joi.string().min(2).max(50).required(),
+    lastName: Joi.string().min(2).max(50).required(),
+    phone: Joi.string()
+      .pattern(/^[0-9]{10}$/)
+      .optional(),
+    email: Joi.string().email().min(6).max(254).optional(),
+  }).or("email", "phone");
+
+  return schema.validate(data);
+};
+
 module.exports = {
   validateUserRegistration,
+  validateCreateSubUser,
 };

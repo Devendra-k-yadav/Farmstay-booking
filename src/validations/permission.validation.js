@@ -39,4 +39,21 @@ const validateUpdatePermission = (data) => {
   return schema.validate(data);
 };
 
-module.exports = { validateCreatePermission, validateUpdatePermission };
+const validatePermissionAssignment = (data) => {
+  const schema = Joi.object({
+    userId: Joi.objectId().required(),
+
+    permissions: Joi.array()
+      .items(Joi.string().trim().uppercase().min(2).max(100))
+      .min(1)
+      .required(),
+  });
+
+  return schema.validate(data);
+};
+
+module.exports = {
+  validateCreatePermission,
+  validateUpdatePermission,
+  validatePermissionAssignment,
+};

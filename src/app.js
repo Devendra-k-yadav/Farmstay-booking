@@ -15,11 +15,13 @@ const permissionMasterRoute = require("./routes/permission.master.routes");
 const hostFarmhouseRoute = require("./routes/host/farmhouse.routes");
 const hostKycRoute = require("./routes/host/kyc.routes");
 const hostPayoutRoute = require("./routes/host/payout.routes");
+const hostSubUserRoute = require("./routes/host/subhost.routes");
 
 // admin routes
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
 const adminPayoutRoute = require("./routes/admin/payout.routes");
 const adminFarmhouseRoute = require("./routes/admin/farmhouse.routes");
+const adminSubUserRoute = require("./routes/admin/subadmin.routes");
 const adminPermissionMasterRoute = require("./routes/admin/permission.master.routes");
 
 const app = express();
@@ -45,11 +47,13 @@ app.use("/api/permissions", permissionMasterRoute);
 app.use("/api/host/kyc", hostKycRoute);
 app.use("/api/host/payout", hostPayoutRoute);
 app.use("/api/host/farmhouse", hostFarmhouseRoute);
+app.use("/api/host/sub-hosts", hostSubUserRoute);
 
 // admin API's
 app.use("/api/admin/kyc", adminUserKycRoute);
 app.use("/api/admin/payout", adminPayoutRoute);
 app.use("/api/admin/farmhouse", adminFarmhouseRoute);
+app.use("/api/admin/sub-admins", adminSubUserRoute);
 app.use("/api/admin/permissions", adminPermissionMasterRoute);
 
 // Global error handler
