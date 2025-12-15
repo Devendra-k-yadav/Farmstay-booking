@@ -150,7 +150,14 @@ const farmhouseStep2 = async (req, res) => {
 
 const createFarmhouse = async (req, res) => {
   const { files } = req;
-  const { id: userId } = req.user;
+  const { id: userId, isHostVerified } = req.user;
+
+  if (!isHostVerified) {
+    return res.status(403).json({
+      success: false,
+      message: "You can add only one farmhouse until your KYC, payout details, and first listing are verified.",
+    });
+  }
 
   if (!files || files.length === 0) {
     return res.status(400).json({ success: false, message: "At least one image is required" });
@@ -217,7 +224,7 @@ const createFarmhouse = async (req, res) => {
     amenities,
     description,
     images,
-    status: "draft",
+    status: "pending",
   });
 
   res.status(201).json({

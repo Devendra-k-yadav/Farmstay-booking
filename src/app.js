@@ -9,6 +9,7 @@ const verifyHeaders = require("./middlewares/verifyHeaders");
 const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.routes");
+const farmhouseRoute = require("./routes/farmhouse.routes");
 const permissionMasterRoute = require("./routes/permission.master.routes");
 
 // host routes
@@ -41,6 +42,7 @@ if (process.env.NODE_ENV === "development") {
 app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
+app.use("/api/farmhouses", farmhouseRoute);
 app.use("/api/permissions", permissionMasterRoute);
 
 // host API's
