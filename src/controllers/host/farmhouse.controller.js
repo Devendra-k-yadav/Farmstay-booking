@@ -6,6 +6,7 @@ const createS3Client = require("../../config/s3");
 
 const farmhouseStep1 = async (req, res) => {
   const { id: userId } = req.user;
+
   const {
     name,
     location,
@@ -16,10 +17,25 @@ const farmhouseStep1 = async (req, res) => {
     pricePerNight,
   } = req.body;
 
-  // Fetch user onboarding step
   const user = await User.findById(userId).lean();
   if (!user) {
     return res.status(404).json({ success: false, message: "User not found" });
+  }
+
+  const locationData = { ...location };
+
+  // Convert lat/lng → GeoJSON
+  if (location?.coordinates?.lat && location?.coordinates?.lng) {
+    locationData.locationPoint = {
+      type: "Point",
+      coordinates: [
+        location.coordinates.lng, // lng first
+        location.coordinates.lat, // lat second
+      ],
+    };
+
+    // Remove raw coordinates (not part of DB model)
+    delete locationData.coordinates;
   }
 
   let farmhouse;
@@ -28,7 +44,7 @@ const farmhouseStep1 = async (req, res) => {
     farmhouse = await Farmhouse.create({
       ownerId: userId,
       name,
-      location,
+      location: locationData,
       capacity,
       bedrooms,
       beds,
@@ -39,14 +55,18 @@ const farmhouseStep1 = async (req, res) => {
 
     await User.findByIdAndUpdate(userId, { hostOnboardingStep: 1 });
 
-    return res.json({ success: true, message: "Farmhouse step 1 created", data: farmhouse });
+    return res.json({
+      success: true,
+      message: "Farmhouse step 1 created",
+      data: farmhouse,
+    });
   }
 
   farmhouse = await Farmhouse.findOneAndUpdate(
     { ownerId: userId, status: "draft" },
     {
       name,
-      location,
+      location: locationData,
       capacity,
       bedrooms,
       beds,
@@ -57,10 +77,13 @@ const farmhouseStep1 = async (req, res) => {
   );
 
   if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found for update" });
+    return res.status(404).json({
+      success: false,
+      message: "Farmhouse not found for update",
+    });
   }
 
-  return res.json({
+  res.json({
     success: true,
     message: "Farmhouse step 1 updated",
     data: farmhouse,
@@ -155,10 +178,46 @@ const createFarmhouse = async (req, res) => {
     })
   );
 
+  const {
+    name,
+    location,
+    capacity,
+    bedrooms,
+    beds,
+    bathrooms,
+    pricePerNight,
+    amenities,
+    description,
+  } = req.body;
+
+  const locationData = { ...location };
+
+  // Convert lat/lng → GeoJSON
+  if (location?.coordinates?.lat && location?.coordinates?.lng) {
+    locationData.locationPoint = {
+      type: "Point",
+      coordinates: [
+        location.coordinates.lng, // lng first
+        location.coordinates.lat, // lat second
+      ],
+    };
+
+    delete locationData.coordinates;
+  }
+
   const farmhouse = await Farmhouse.create({
-    ...req.body,
     ownerId: userId,
+    name,
+    location: locationData,
+    capacity,
+    bedrooms,
+    beds,
+    bathrooms,
+    pricePerNight,
+    amenities,
+    description,
     images,
+    status: "draft",
   });
 
   res.status(201).json({
@@ -172,42 +231,67 @@ const updateFarmhouse = async (req, res) => {
   const { id: farmhouseId } = req.params;
   const { id: userId } = req.user;
 
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false }).lean();
+  const farmhouse = await Farmhouse.findOne({
+    _id: farmhouseId,
+    ownerId: userId,
+    isDeleted: false,
+  });
 
   if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+    return res.status(404).json({
+      success: false,
+      message: "Farmhouse not found or unauthorized",
+    });
   }
 
-  const updatedData = { ...farmhouse };
+  const updateData = {};
 
   if (req.body.location) {
     const { location } = req.body;
 
-    if (location.coordinates) {
-      updatedData.location = {
-        ...updatedData.location,
-        coordinates: {
-          ...updatedData.location?.coordinates,
-          ...location.coordinates,
-        },
-      };
-
-      delete location.coordinates;
-    }
-
-    updatedData.location = {
-      ...updatedData.location,
+    updateData.location = {
+      ...farmhouse.location.toObject(),
       ...location,
     };
 
-    delete req.body.location;
+    // Convert lat/lng → GeoJSON
+    if (location?.coordinates?.lat && location?.coordinates?.lng) {
+      updateData.location.locationPoint = {
+        type: "Point",
+        coordinates: [
+          location.coordinates.lng, // lng first
+          location.coordinates.lat, // lat second
+        ],
+      };
+    }
+
+    // Remove raw coordinates
+    delete updateData.location.coordinates;
   }
 
-  Object.assign(updatedData, req.body);
+  const allowedFields = [
+    "name",
+    "capacity",
+    "bedrooms",
+    "beds",
+    "bathrooms",
+    "pricePerNight",
+    "amenities",
+    "images",
+    "description",
+    "status",
+    "rejectionReason",
+  ];
+
+  allowedFields.forEach((field) => {
+    if (req.body[field] !== undefined) {
+      updateData[field] = req.body[field];
+    }
+  });
 
   const updatedFarmhouse = await Farmhouse.findByIdAndUpdate(
     farmhouseId,
-    { $set: updatedData },
+    { $set: updateData },
     { new: true }
   );
 

@@ -8,9 +8,11 @@ const locationSchema = Joi.object({
   zipCode: Joi.string().trim().min(3).max(15).optional(),
 
   coordinates: Joi.object({
-    lat: Joi.number().min(-90).max(90).optional(),
-    lng: Joi.number().min(-180).max(180).optional(),
-  }).optional(),
+    lat: Joi.number().min(-90).max(90),
+    lng: Joi.number().min(-180).max(180),
+  })
+    .and("lat", "lng")
+    .optional(),
 });
 
 const validateFarmhouseStep1 = (data) => {

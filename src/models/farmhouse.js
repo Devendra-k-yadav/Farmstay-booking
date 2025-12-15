@@ -19,7 +19,6 @@ const farmhouseSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
 
     // STEP 1 FIELDS
@@ -29,17 +28,28 @@ const farmhouseSchema = new mongoose.Schema(
       minlength: 3,
       maxlength: 100,
     },
+
     location: {
       address: { type: String, trim: true, minlength: 3, maxlength: 200 },
       city: { type: String, trim: true, minlength: 2, maxlength: 100 },
       state: { type: String, trim: true, minlength: 2, maxlength: 100 },
       country: { type: String, trim: true, minlength: 2, maxlength: 100 },
       zipCode: { type: String, trim: true, minlength: 3, maxlength: 15 },
-      coordinates: {
-        lat: { type: Number, min: -90, max: 90 },
-        lng: { type: Number, min: -180, max: 180 },
+
+      // GEOJSON LOCATION
+      locationPoint: {
+        type: {
+          type: String,
+          enum: ["Point"],
+          default: "Point",
+        },
+        coordinates: {
+          type: [Number], // [lng, lat]
+          default: [78.9629, 20.5937], // India center
+        },
       },
     },
+
     capacity: { type: Number, min: 1, max: 30 },
     bedrooms: { type: Number, min: 0, max: 20 },
     beds: { type: Number, min: 0, max: 50 },
@@ -68,24 +78,29 @@ const farmhouseSchema = new mongoose.Schema(
         ],
       },
     ],
+
     images: {
       type: [imageSchema],
       default: [],
     },
+
     description: {
       type: String,
       trim: true,
       maxlength: 2000,
     },
+
     status: {
       type: String,
       enum: ["draft", "pending", "active", "inactive", "rejected"],
       default: "draft",
     },
+
     rejectionReason: {
       type: String,
       trim: true,
     },
+
     isDeleted: {
       type: Boolean,
       default: false,
@@ -94,8 +109,10 @@ const farmhouseSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Indexes for faster searching
+// Indexes
+farmhouseSchema.index({ ownerId: 1 });
 farmhouseSchema.index({ "location.city": 1, pricePerNight: 1 });
 farmhouseSchema.index({ name: "text", description: "text" });
+farmhouseSchema.index({ "location.locationPoint": "2dsphere" });
 
 module.exports.Farmhouse = mongoose.model("Farmhouse", farmhouseSchema);
