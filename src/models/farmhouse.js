@@ -112,11 +112,7 @@ const farmhouseSchema = new mongoose.Schema(
 
 // Indexes
 farmhouseSchema.index({ ownerId: 1 });
-farmhouseSchema.index({
-  "location.city": 1,
-  "location.area": 1,
-  pricePerNight: 1,
-});
+farmhouseSchema.index({ "location.city": 1, "location.area": 1, pricePerNight: 1 });
 farmhouseSchema.index({ name: "text", description: "text" });
 farmhouseSchema.index({ "location.locationPoint": "2dsphere" });
 

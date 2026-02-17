@@ -10,6 +10,7 @@ const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
 const authRoute = require("./routes/auth.routes");
 const farmhouseRoute = require("./routes/farmhouse.routes");
+const farmhouseBookingRoute = require("./routes/farmhouse.booking.routes");
 const permissionMasterRoute = require("./routes/permission.master.routes");
 
 // host routes
@@ -17,6 +18,7 @@ const hostFarmhouseRoute = require("./routes/host/farmhouse.routes");
 const hostKycRoute = require("./routes/host/kyc.routes");
 const hostPayoutRoute = require("./routes/host/payout.routes");
 const hostSubUserRoute = require("./routes/host/subhost.routes");
+const farmhouseHostBookingRoute = require("./routes/host/farmhouse.booking.routes");
 
 // admin routes
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -24,6 +26,8 @@ const adminPayoutRoute = require("./routes/admin/payout.routes");
 const adminFarmhouseRoute = require("./routes/admin/farmhouse.routes");
 const adminSubUserRoute = require("./routes/admin/subadmin.routes");
 const adminPermissionMasterRoute = require("./routes/admin/permission.master.routes");
+const farmhouseAdminBookingRoute = require("./routes/admin/farmhouse.booking.routes");
+
 
 const app = express();
 
@@ -44,12 +48,15 @@ app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
 app.use("/api/farmhouses", farmhouseRoute);
 app.use("/api/permissions", permissionMasterRoute);
+app.use("/api/bookings", farmhouseBookingRoute);
 
 // host API's
 app.use("/api/host/kyc", hostKycRoute);
 app.use("/api/host/payout", hostPayoutRoute);
 app.use("/api/host/farmhouse", hostFarmhouseRoute);
 app.use("/api/host/sub-hosts", hostSubUserRoute);
+app.use("/api/host/bookings", farmhouseHostBookingRoute);
+
 
 // admin API's
 app.use("/api/admin/kyc", adminUserKycRoute);
@@ -57,6 +64,7 @@ app.use("/api/admin/payout", adminPayoutRoute);
 app.use("/api/admin/farmhouse", adminFarmhouseRoute);
 app.use("/api/admin/sub-admins", adminSubUserRoute);
 app.use("/api/admin/permissions", adminPermissionMasterRoute);
+app.use("/api/admin/bookings", farmhouseAdminBookingRoute);
 
 // Global error handler
 app.use(errorHandler);
