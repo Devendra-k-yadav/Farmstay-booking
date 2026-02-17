@@ -112,7 +112,7 @@ const farmhouseStep2 = async (req, res) => {
 
     await Promise.all(
       files.map(async (file) => {
-        const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname}`;
+        const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
 
         const params = {
           Bucket: process.env.AWS_BUCKET_NAME,
@@ -168,7 +168,7 @@ const createFarmhouse = async (req, res) => {
 
   await Promise.all(
     files.map((file) => {
-      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname}`;
+      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
 
       const params = {
         Bucket: process.env.AWS_BUCKET_NAME,
@@ -353,7 +353,7 @@ const addFarmhouseImages = async (req, res) => {
 
   await Promise.all(
     files.map(async (file) => {
-      const key = `farmhouses/${farmhouseId}/images/${randomString()}-${file.originalname}`;
+      const key = `farmhouses/${farmhouseId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
       const params = {
         Bucket: process.env.AWS_BUCKET_NAME,
         Key: key,

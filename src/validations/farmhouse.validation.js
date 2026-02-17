@@ -2,6 +2,7 @@ const Joi = require("joi");
 
 const locationSchema = Joi.object({
   address: Joi.string().trim().min(3).max(200).optional(),
+  area: Joi.string().trim().min(2).max(100).optional(),
   city: Joi.string().trim().min(2).max(100).optional(),
   state: Joi.string().trim().min(2).max(100).optional(),
   country: Joi.string().trim().min(2).max(100).optional(),

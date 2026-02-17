@@ -5,7 +5,7 @@ const imageSchema = new mongoose.Schema({
     type: String,
     required: true,
     trim: true,
-    match: /^https?:\/\/[^\s]+$/,
+    match: [/^(https?:\/\/)[^\s$.?#].[^\s]*$/, "Invalid image URL format"],
   },
   isPrimary: {
     type: Boolean,
@@ -31,6 +31,7 @@ const farmhouseSchema = new mongoose.Schema(
 
     location: {
       address: { type: String, trim: true, minlength: 3, maxlength: 200 },
+      area: { type: String, trim: true, minlength: 2, maxlength: 100 },
       city: { type: String, trim: true, minlength: 2, maxlength: 100 },
       state: { type: String, trim: true, minlength: 2, maxlength: 100 },
       country: { type: String, trim: true, minlength: 2, maxlength: 100 },
@@ -106,12 +107,16 @@ const farmhouseSchema = new mongoose.Schema(
       default: false,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // Indexes
 farmhouseSchema.index({ ownerId: 1 });
-farmhouseSchema.index({ "location.city": 1, pricePerNight: 1 });
+farmhouseSchema.index({
+  "location.city": 1,
+  "location.area": 1,
+  pricePerNight: 1,
+});
 farmhouseSchema.index({ name: "text", description: "text" });
 farmhouseSchema.index({ "location.locationPoint": "2dsphere" });
 

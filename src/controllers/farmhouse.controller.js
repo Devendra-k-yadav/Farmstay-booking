@@ -7,7 +7,8 @@ const searchFarmhouses = async (req, res) => {
     radius = 25,
     minPrice,
     maxPrice,
-    city,
+    city = "",
+    area = "",
     page = 1,
     limit = 20,
   } = req.query;
@@ -26,9 +27,16 @@ const searchFarmhouses = async (req, res) => {
     isDeleted: false,
   };
 
-  if (city) {
+  if (city.trim()) {
     filters["location.city"] = {
-      $regex: `^${city}$`,
+      $regex: `^${city.trim()}$`,
+      $options: "i",
+    };
+  }
+
+  if (area.trim()) {
+    filters["location.area"] = {
+      $regex: `^${area.trim()}$`,
       $options: "i",
     };
   }
@@ -100,9 +108,9 @@ const searchFarmhouses = async (req, res) => {
   }
 
   // -------------------------------
-  // MODE 2: CITY-BASED SEARCH
+  // MODE 2: CITY / AREA SEARCH
   // -------------------------------
-  if (city) {
+  if (city || area) {
     const totalItems = await Farmhouse.countDocuments(filters);
     const totalPages = Math.ceil(totalItems / limit);
 
@@ -133,7 +141,7 @@ const searchFarmhouses = async (req, res) => {
   const totalPages = Math.ceil(totalItems / limit);
 
   const farmhouses = await Farmhouse.find(filters)
-    // .sort({ createdAt: -1 })
+    .sort({ createdAt: -1 })
     .skip((page - 1) * limit)
     .limit(limit)
     .lean();
