@@ -127,13 +127,30 @@ const searchFarmhouses = async (req, res) => {
   }
 
   // -------------------------------
-  // INVALID REQUEST
+  // MODE 3: DEFAULT SEARCH (NO LOCATION / CITY)
   // -------------------------------
-  return res.status(400).json({
-    success: false,
-    message: "Provide either latitude & longitude or city to search farmhouses",
+  const totalItems = await Farmhouse.countDocuments(filters);
+  const totalPages = Math.ceil(totalItems / limit);
+
+  const farmhouses = await Farmhouse.find(filters)
+    // .sort({ createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit)
+    .lean();
+
+  res.json({
+    success: true,
+    data: farmhouses,
+    pagination: {
+      totalItems,
+      currentPage: page,
+      totalPages,
+      hasPrev: page > 1,
+      hasNext: page < totalPages,
+    },
+    searchMode: "default",
   });
-};
+};;
 
 
 module.exports = {
