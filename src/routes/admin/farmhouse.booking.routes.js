@@ -1,8 +1,8 @@
 const router = require("express").Router();
 const authenticateUser = require("../../middlewares/auth");
-const authorizePermission = require("../../middlewares/authorizePermission");
+const authorizeAdminPermission = require("../../middlewares/authorizeAdminPermission");
 const farmhouseBookingController = require("../../controllers/admin/farmhouse.booking.controller");
 
-router.route("/").get([authenticateUser, authorizePermission("admin")], farmhouseBookingController.getAllBookings)
+router.route("/").get([authenticateUser, authorizeAdminPermission("admin")], farmhouseBookingController.getAllBookings)
 
 module.exports = router;
