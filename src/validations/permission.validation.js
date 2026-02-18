@@ -4,7 +4,7 @@ const validateCreatePermission = (data) => {
   const schema = Joi.object({
     module: Joi.string().trim().uppercase().min(2).max(50).required(),
 
-    roleType: Joi.string().valid("admin", "host").required(),
+    roleType: Joi.string().valid("sub-admin", "sub-host").required(),
 
     actions: Joi.array()
       .items(
@@ -24,7 +24,7 @@ const validateUpdatePermission = (data) => {
   const schema = Joi.object({
     module: Joi.string().trim().uppercase().min(2).max(50).optional(),
 
-    roleType: Joi.string().valid("admin", "host").optional(),
+    roleType: Joi.string().valid("sub-admin", "sub-host").optional(),
 
     actions: Joi.array()
       .items(
@@ -39,7 +39,7 @@ const validateUpdatePermission = (data) => {
   return schema.validate(data);
 };
 
-const validatePermissionAssignment = (data) => {
+const validatePermissionUpdate = (data) => {
   const schema = Joi.object({
     userId: Joi.objectId().required(),
 
@@ -55,5 +55,5 @@ const validatePermissionAssignment = (data) => {
 module.exports = {
   validateCreatePermission,
   validateUpdatePermission,
-  validatePermissionAssignment,
+  validatePermissionUpdate,
 };

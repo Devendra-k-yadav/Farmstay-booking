@@ -10,7 +10,7 @@ const permissionMasterSchema = new mongoose.Schema(
 
     roleType: {
       type: String,
-      enum: ["admin", "host"],
+      enum: ["sub-admin", "sub-host"],
       required: true,
     },
 
