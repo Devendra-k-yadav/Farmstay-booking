@@ -49,7 +49,7 @@ exports.deletePermissionModule = async (req, res) => {
     return res.status(404).json({ success: false, message: "Permission module not found" });
   }
 
-  res.json({ success: true, message: "Permission module deleted" });
+  res.json({ success: true, message: "Permission module deleted", data: deleted });
 };
 
 exports.getAllPermissionModules = async (req, res) => {

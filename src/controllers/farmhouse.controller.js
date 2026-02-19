@@ -158,7 +158,7 @@ const searchFarmhouses = async (req, res) => {
     },
     searchMode: "default",
   });
-};;
+};
 
 
 module.exports = {

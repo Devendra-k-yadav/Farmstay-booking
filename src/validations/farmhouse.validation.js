@@ -47,7 +47,9 @@ const allowedAmenities = [
   "smoking_allowed",
 ];
 
-const amenitiesSchema = Joi.array().items(Joi.string().valid(...allowedAmenities)).required();
+const amenitiesSchema = Joi.array()
+  .items(Joi.string().valid(...allowedAmenities))
+  .required();
 
 const validateFarmhouseStep2 = (data) => {
   if (data.amenities && !Array.isArray(data.amenities)) {
@@ -73,8 +75,8 @@ const validateFarmhouseCreate = (data) => {
     beds: Joi.number().min(0).max(50).required(),
     bathrooms: Joi.number().min(0).max(20).required(),
     amenities: Joi.array()
-    .items(Joi.string().valid(...allowedAmenities))
-    .required(),
+      .items(Joi.string().valid(...allowedAmenities))
+      .required(),
     description: Joi.string().trim().max(2000).required(),
   });
 
@@ -90,10 +92,10 @@ const validateFarmhouseUpdate = (data) => {
     bedrooms: Joi.number().min(0).max(20).optional(),
     beds: Joi.number().min(0).max(50).optional(),
     bathrooms: Joi.number().min(0).max(20).optional(),
-    
+
     amenities: Joi.array()
-    .items(Joi.string().valid(...allowedAmenities))
-    .optional(),
+      .items(Joi.string().valid(...allowedAmenities))
+      .optional(),
     description: Joi.string().trim().max(2000).optional(),
     images: Joi.array().items(Joi.string()).optional(),
   }).min(1); // Must update at least one field
@@ -125,8 +127,20 @@ const validateFarmhouseStatusUpdate = (data) => {
   return schema.validate(data);
 };
 
+const validateFarmhouseId = (data) => {
+  const schema = Joi.object({
+    farmhouseId: Joi.objectId().required().messages({
+      "any.required": "Farmhouse ID is required",
+      "string.pattern.base": "Invalid Farmhouse ID",
+    }),
+  });
+
+  return schema.validate(data);
+};
+
 
 module.exports = {
+  validateFarmhouseId,
   validateFarmhouseStep1,
   validateFarmhouseStep2,
   validateFarmhouseCreate,
