@@ -10,8 +10,8 @@ const { validatePermissionUpdate } = require("../../validations/permission.valid
 router.route("/")
   .get([authenticateUser, authorizeRole("host")], permissionsController.getAllPermissionModules);
 
-router.route("/assign")
-  .patch([authenticateUser, authorizeRole("host"), validator(validatePermissionUpdate)], permissionsController.assignPermissions);
+router.route("/update")
+  .patch([authenticateUser, authorizeRole("host"), validator(validatePermissionUpdate)], permissionsController.updatePermissions);
 
 router.route("/:id")
   .get([authenticateUser, authorizeRole("host"), validateMongoId()], permissionsController.getPermissionModuleById);

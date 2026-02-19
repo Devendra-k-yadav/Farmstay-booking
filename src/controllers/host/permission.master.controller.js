@@ -20,15 +20,27 @@ exports.getPermissionModuleById = async (req, res) => {
   res.json({ success: true, data: module });
 };
 
-exports.assignPermissions = async (req, res) => {
+exports.updatePermissions = async (req, res) => {
   const { userId, permissions } = req.body;
+  const { id: hostId } = req.user;
 
   const targetUser = await User.findById(userId);
 
-  if (!targetUser || !targetUser.roles.includes("sub-host")) {
+  if (!targetUser) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+
+  if (!targetUser.roles.includes("sub-host")) {
     return res.status(403).json({
       success: false,
       message: "Host can assign permissions only to sub-host.",
+    });
+  }
+
+  if (!targetUser.createdBy || targetUser.createdBy.toString() !== hostId) {
+    return res.status(403).json({
+      success: false,
+      message: "You can manage only your own sub-host users.",
     });
   }
 
@@ -53,39 +65,5 @@ exports.assignPermissions = async (req, res) => {
     success: true,
     message: "Permissions updated successfully.",
     permissions,
-  });
-};
-
-exports.revokePermission = async (req, res) => {
-  const { userId, permissions } = req.body;
-
-  if (!Array.isArray(permissions) || permissions.length === 0) {
-    return res.status(400).json({
-      success: false,
-      message: "Permissions array is required",
-    });
-  }
-
-  const targetUser = await User.findById(userId);
-
-  if (!targetUser || !targetUser.roles.includes("sub-host")) {
-    return res.status(403).json({
-      success: false,
-      message: "Host can revoke only from sub-host",
-    });
-  }
-
-  targetUser.permissions = targetUser.permissions.filter(
-    (perm) => !permissions.includes(perm)
-  );
-
-  targetUser.permissionVersion += 1;
-
-  await targetUser.save();
-
-  res.json({
-    success: true,
-    message: "Permissions revoked successfully",
-    permissions: targetUser.permissions,
   });
 };

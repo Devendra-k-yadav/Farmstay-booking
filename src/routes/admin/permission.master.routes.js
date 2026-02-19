@@ -17,8 +17,8 @@ router
   .post([authenticateUser, authorizeRole("admin"), validator(validateCreatePermission)], permissionsController.createPermissionModule);
 
 router
-  .route("/assign")
-  .patch([authenticateUser, authorizeRole("host", "admin"), validator(validatePermissionUpdate)], permissionsController.assignPermissions);
+  .route("/update")
+  .patch([authenticateUser, authorizeRole("host", "admin"), validator(validatePermissionUpdate)], permissionsController.updatePermissions);
 
 router
   .route("/:id")
