@@ -1,6 +1,7 @@
 const { FarmhouseReview } = require("../models/farmhouseReview");
 const { Farmhouse } = require("../models/farmhouse");
 const { FarmhouseBooking } = require("../models/farmhouseBooking");
+const ObjectId = require("mongodb").ObjectId;
 
 exports.addOrUpdateReview = async (req, res) => {
   const { id: userId } = req.user;
@@ -24,7 +25,7 @@ exports.addOrUpdateReview = async (req, res) => {
   const bookingExists = await FarmhouseBooking.exists({
     farmhouseId,
     userId,
-    status: "completed",
+    status: "confirmed",
     checkOut: { $lt: new Date() },
   });
 
@@ -36,11 +37,19 @@ exports.addOrUpdateReview = async (req, res) => {
   }
 
   // 3️⃣ Calculate overall rating
-  const categoryValues = Object.values(categories);
-  const rating =
-    categoryValues.reduce((sum, val) => sum + val, 0) / categoryValues.length;
+  const categoryValues = Object.values(categories || {});
 
-  const finalRating = Number(rating.toFixed(2));
+if (!categoryValues.length) {
+  return res.status(400).json({
+    success: false,
+    message: "At least one rating category is required",
+  });
+}
+
+const rating =
+  categoryValues.reduce((sum, val) => sum + val, 0) / categoryValues.length;
+
+const finalRating = Number(rating.toFixed(2));
 
   // 4️⃣ Upsert review
   const savedReview = await FarmhouseReview.findOneAndUpdate(
@@ -56,41 +65,117 @@ exports.addOrUpdateReview = async (req, res) => {
   });
 };
 
+exports.replyToReview = async (req, res) => {
+
+const { reviewId } = req.params;
+const { message } = req.body;
+
+const review = await FarmhouseReview.findByIdAndUpdate(
+reviewId,
+{
+hostReply: {
+message,
+repliedAt: new Date(),
+},
+},
+{ new: true }
+);
+
+res.json({
+success: true,
+data: review,
+});
+
+};
+
+exports.toggleHelpful = async (req, res) => {
+
+const { id: userId } = req.user;
+const { reviewId } = req.params;
+
+const review = await FarmhouseReview.findById(reviewId);
+
+if (!review) {
+return res.status(404).json({
+success: false,
+message: "Review not found",
+});
+}
+
+const alreadyLiked =
+review.helpfulUsers.includes(userId);
+
+if (alreadyLiked) {
+
+review.helpfulUsers.pull(userId);
+review.helpfulCount -= 1;
+
+} else {
+
+review.helpfulUsers.push(userId);
+review.helpfulCount += 1;
+
+}
+
+await review.save();
+
+res.json({
+success: true,
+helpfulCount: review.helpfulCount,
+});
+
+};
+
+
 exports.getFarmhouseReviews = async (req, res) => {
-  const { farmhouseId } = req.params;
-  const { page = 1, limit = 10 } = req.query;
+  try {
+    const { farmhouseId } = req.params;
+    const { page = 1, limit = 10, category } = req.query;
 
-  const skip = (Number(page) - 1) * Number(limit);
+    const skip = (Number(page) - 1) * Number(limit);
 
-  const totalItems = await FarmhouseReview.countDocuments({
-    farmhouseId,
-  });
+    let filter = { farmhouseId };
 
-  const reviews = await FarmhouseReview.find({ farmhouseId })
-    .populate("userId", "name profileImage")
-    .sort({ createdAt: -1 })
-    .skip(skip)
-    .limit(Number(limit))
-    .lean();
+    // category filter
+    if (category) {
+      filter[`categories.${category}`] = { $gte: 4 };
+    }
 
-  const formatted = reviews.map((r) => ({
-    _id: r._id,
-    rating: r.rating,
-    categories: r.categories,
-    review: r.review,
-    createdAt: r.createdAt,
-    user: r.userId,
-  }));
+    const totalItems = await FarmhouseReview.countDocuments(filter);
 
-  res.json({
-    success: true,
-    data: formatted,
-    pagination: {
-      totalItems,
-      currentPage: Number(page),
-      totalPages: Math.ceil(totalItems / limit),
-    },
-  });
+    const reviews = await FarmhouseReview.find(filter)
+      .populate("userId", "name profileImage")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(Number(limit))
+      .lean();
+
+    const formatted = reviews.map((r) => ({
+      _id: r._id,
+      rating: r.rating,
+      categories: r.categories,
+      review: r.review,
+      helpfulCount: r.helpfulCount || 0,
+      createdAt: r.createdAt,
+      user: r.userId,
+    }));
+
+    res.json({
+      success: true,
+      data: formatted,
+      pagination: {
+        totalItems,
+        currentPage: Number(page),
+        totalPages: Math.ceil(totalItems / limit),
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
 
 exports.getRatingSummary = async (req, res) => {
@@ -99,7 +184,7 @@ exports.getRatingSummary = async (req, res) => {
   const summary = await FarmhouseReview.aggregate([
     {
       $match: {
-        farmhouseId: new mongoose.Types.ObjectId(farmhouseId),
+        farmhouseId: new ObjectId(farmhouseId),
       },
     },
     {
@@ -121,7 +206,7 @@ exports.getRatingSummary = async (req, res) => {
   const breakdown = await FarmhouseReview.aggregate([
     {
       $match: {
-        farmhouseId: new mongoose.Types.ObjectId(farmhouseId),
+        farmhouseId: new ObjectId(farmhouseId),
       },
     },
     {

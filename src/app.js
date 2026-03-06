@@ -12,6 +12,7 @@ const authRoute = require("./routes/auth.routes");
 const wishlistRoute = require("./routes/wishlist.routes");
 const farmhouseRoute = require("./routes/farmhouse.routes");
 const farmhouseBookingRoute = require("./routes/farmhouse.booking.routes");
+const farmhouseReviewRoute = require("./routes/farmhouse.review.routes");
 
 // host routes
 const hostFarmhouseRoute = require("./routes/host/farmhouse.routes");
@@ -48,6 +49,7 @@ app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
 app.use("/api/wishlist", wishlistRoute);
+app.use("/api/farmhouse-reviews", farmhouseReviewRoute);
 app.use("/api/farmhouses", farmhouseRoute);
 app.use("/api/bookings", farmhouseBookingRoute);
 
