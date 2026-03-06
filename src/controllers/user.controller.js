@@ -24,7 +24,7 @@ const registerUser = async (req, res) => {
   const refreshToken = await newUser.generateRefreshToken();
 
   await Otp.deleteOne({ _id: verifiedOtp._id });
-  
+
   newUser = _.pick(newUser.toObject(), [
     "_id",
     "firstName",
@@ -36,12 +36,18 @@ const registerUser = async (req, res) => {
     "hostOnboardingStep",
   ]);
 
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+
   res.status(201).json({
     success: true,
     message: "User registered successfully",
     data: newUser,
     accessToken,
-    refreshToken,
   });
 };
 
