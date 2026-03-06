@@ -13,7 +13,7 @@ const auth = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
 
     const user = await User.findById(decoded.id).lean();
-    if (!user) return res.status(401).json({ success: false, message: "User not found" });
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
     
     user.id = user._id.toString();
 
@@ -38,7 +38,7 @@ const auth = async (req, res, next) => {
       return res.status(401).json({ success: false, expired: true, message: "Token has expired" });
     }
 
-    return res.status(400).json({ success: false, message: "Invalid token" });
+    return res.status(401).json({ success: false, message: "Invalid token" });
   }
 };
 

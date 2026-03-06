@@ -52,7 +52,6 @@ const authenticateUser = async (req, res) => {
 };
 
 const refreshToken = async (req, res) => {
-  console.log("req.cookie---", req.cookies);
   const refreshToken = req.cookies?.refreshToken;
   
   if (!refreshToken) {
@@ -82,7 +81,7 @@ const refreshToken = async (req, res) => {
   
   const accessToken = user.generateAccessToken();
 
-  res.status(200).json({
+  res.json({
     success: true,
     message: "Access token refreshed successfully.",
     accessToken,
@@ -90,10 +89,10 @@ const refreshToken = async (req, res) => {
 };
 
 const logout = async (req, res) => {
-  const refreshToken = req.cookies.refreshToken;
+  const refreshToken = req.cookies?.refreshToken;
 
   if (!refreshToken) {
-    return res.status(400).json({ success: false, message: "Refresh token not found." });
+    return res.status(401).json({ success: false, message: "Refresh token is missing." });
   }
 
   let decoded;
@@ -112,8 +111,9 @@ const logout = async (req, res) => {
     return res.status(404).json({ success: false, message: "Session not found or already logged out." });
   }
 
-  res.status(200).json({ success: true, message: "Logout successful." });
+  res.json({ success: true, message: "Logout successful." });
 };
+
 
 module.exports = {
   authenticateUser,
