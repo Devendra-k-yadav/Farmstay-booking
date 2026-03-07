@@ -35,11 +35,14 @@ const farmhouseAdminBookingRoute = require("./routes/admin/farmhouse.booking.rou
 const app = express();
 
 // Middlewares
-app.use(verifyHeaders);
 app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+app.use(verifyHeaders);
 
 if (process.env.NODE_ENV === "development") {
   const morgan = require("morgan");

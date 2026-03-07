@@ -39,7 +39,7 @@ const authenticateUser = async (req, res) => {
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: true,
-    sameSite: "strict",
+    sameSite: "None", //strict
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   
@@ -73,7 +73,7 @@ const refreshToken = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid refresh token." });
   }
 
-  const user = await User.findById(decoded.id);
+  const user = await User.findById(decoded.id).select("firstName lastName imageUrl email phone roles");
   if (!user) {
     res.clearCookie("refreshToken");
     return res.status(404).json({ success: false, message: "User not found." });
@@ -84,6 +84,7 @@ const refreshToken = async (req, res) => {
   res.json({
     success: true,
     message: "Access token refreshed successfully.",
+    data: user,
     accessToken,
   });
 };

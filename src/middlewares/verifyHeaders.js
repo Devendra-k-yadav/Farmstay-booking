@@ -1,4 +1,6 @@
 const verifyHeaders = (req, res, next) => {
+  if (req.method === "OPTIONS") return next();
+  
   const excludedPaths = [];
 
   if (excludedPaths.includes(req.path)) return next();
