@@ -53,7 +53,7 @@ const authenticateUser = async (req, res) => {
 
 const refreshToken = async (req, res) => {
   const refreshToken = req.cookies?.refreshToken;
-  
+
   if (!refreshToken) {
     return res.status(401).json({ success: false, message: "Refresh token is missing." });
   }
@@ -73,7 +73,7 @@ const refreshToken = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid refresh token." });
   }
 
-  const user = await User.findById(decoded.id).select("firstName lastName imageUrl email phone roles");
+  const user = await User.findById(decoded.id).select("firstName lastName imageUrl email phone roles permissionVersion");
   if (!user) {
     res.clearCookie("refreshToken");
     return res.status(404).json({ success: false, message: "User not found." });
