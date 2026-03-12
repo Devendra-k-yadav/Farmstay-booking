@@ -37,7 +37,7 @@ const verifyOTP = async (req, res) => {
     return res.status(result.status).json({ success: false, message: result.message });
   }
 
-  res.json({ success: true, message: result.message });
+  res.json({ success: true, message: result.message, sessionToken: result.sessionToken });
 };
 
 module.exports = {

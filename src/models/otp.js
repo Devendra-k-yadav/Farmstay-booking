@@ -1,3 +1,4 @@
+const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const moment = require("moment-timezone");
 
@@ -48,6 +49,18 @@ const otpSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+otpSchema.methods.generateOtpSessionToken = function () {
+  const payload = {
+    id: this._id,
+    email: this.email,
+    phone: this.phone,
+  };
+
+  return jwt.sign(payload, process.env.OTP_SESSION_SECRET, {
+    expiresIn: "10m",
+  });
+};
 
 otpSchema.index({ createdAt: 1 }, { expires: "30m" });
 
