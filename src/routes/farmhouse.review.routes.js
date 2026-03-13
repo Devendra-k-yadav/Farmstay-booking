@@ -7,6 +7,7 @@ const {
   getFarmhouseReviews,
   getRatingSummary,
   toggleHelpful,
+  getReviewHighlights ,
 } = require("../controllers/farmhouse.review.controller");
 
 const authenticateUser = require("../middlewares/auth");
@@ -30,6 +31,9 @@ router.post("/reply/:reviewId", authenticateUser, replyToReview);
 // Rating summary (MUST BE BEFORE :farmhouseId)
 // ===============================
 router.get("/summary/:farmhouseId", getRatingSummary);
+
+//keyword highlights
+router.get("/highlights/:farmhouseId", getReviewHighlights);
 
 // ===============================
 // Get reviews

@@ -30,6 +30,9 @@ const adminSubUserRoute = require("./routes/admin/subadmin.routes");
 const adminPermissionMasterRoute = require("./routes/admin/permission.master.routes");
 const farmhouseAdminBookingRoute = require("./routes/admin/farmhouse.booking.routes");
 
+const adminUserRoutes = require("./routes/admin/user.routes");
+const adminHostRoutes = require("./routes/admin/host.routes");
+
 
 const app = express();
 
@@ -70,6 +73,9 @@ app.use("/api/admin/farmhouse", adminFarmhouseRoute);
 app.use("/api/admin/sub-admins", adminSubUserRoute);
 app.use("/api/admin/permissions", adminPermissionMasterRoute);
 app.use("/api/admin/bookings", farmhouseAdminBookingRoute);
+
+app.use("/api/admin/users", adminUserRoutes);
+app.use("/api/admin/hosts", adminHostRoutes);
 
 // Global error handler
 app.use(errorHandler);

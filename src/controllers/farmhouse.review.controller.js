@@ -178,6 +178,81 @@ exports.getFarmhouseReviews = async (req, res) => {
   }
 };
 
+exports.getReviewHighlights = async (req, res) => {
+  try {
+    const { farmhouseId } = req.params;
+
+    const highlights = await FarmhouseReview.aggregate([
+      {
+        $match: {
+          farmhouseId: new ObjectId(farmhouseId),
+        },
+      },
+      {
+        $group: {
+          _id: null,
+
+          cleanliness: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.cleanliness", 4] }, 1, 0],
+            },
+          },
+
+          accuracy: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.accuracy", 4] }, 1, 0],
+            },
+          },
+
+          checkIn: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.checkIn", 4] }, 1, 0],
+            },
+          },
+
+          communication: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.communication", 4] }, 1, 0],
+            },
+          },
+
+          location: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.location", 4] }, 1, 0],
+            },
+          },
+
+          value: {
+            $sum: {
+              $cond: [{ $gte: ["$categories.value", 4] }, 1, 0],
+            },
+          },
+        },
+      },
+    ]);
+
+    const data = highlights[0] || {};
+
+    res.json({
+      success: true,
+      data: [
+        { label: "Cleanliness", count: data.cleanliness || 0 },
+        { label: "Accuracy", count: data.accuracy || 0 },
+        { label: "Check-in", count: data.checkIn || 0 },
+        { label: "Communication", count: data.communication || 0 },
+        { label: "Location", count: data.location || 0 },
+        { label: "Value", count: data.value || 0 },
+      ],
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 exports.getRatingSummary = async (req, res) => {
   const { farmhouseId } = req.params;
 

@@ -2,19 +2,67 @@ const { KYC } = require("../../models/kyc");
 const { User } = require("../../models/user");
 
 const updateKycStatus = async (req, res) => {
-  const { userId } = req.params;
-  const { status, rejectionReason } = req.body;
+  try {
 
-  const kyc = await KYC.findOne({ userId });
-  if (!kyc) return res.status(404).json({ success: false, message: "KYC record not found" });
-  
-  kyc.status = status;
-  kyc.rejectionReason = status === "rejected" ? rejectionReason : null;
-  await kyc.save();
+    const { userId } = req.params;
+    const { status, rejectionReason } = req.body;
 
-  await User.findByIdAndUpdate(userId, { kycVerified: status === "approved" });
+    const allowedStatuses = [
+      "review-required",
+      "approved",
+      "rejected"
+    ];
 
-  res.json({ success: true, message: `KYC ${status} successfully`, data: kyc });
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status"
+      });
+    }
+
+    const kyc = await KYC.findOne({ userId });
+
+    if (!kyc) {
+      return res.status(404).json({
+        success: false,
+        message: "KYC record not found"
+      });
+    }
+
+    kyc.status = status;
+
+    if (status === "rejected") {
+      kyc.rejectionReason = rejectionReason || "Rejected by admin";
+    } else {
+      kyc.rejectionReason = null;
+    }
+
+    if (status === "approved") {
+      kyc.verifiedAt = new Date();
+    }
+
+    await kyc.save();
+
+    await User.findByIdAndUpdate(userId, {
+      kycVerified: status === "approved"
+    });
+
+    res.json({
+      success: true,
+      message: `KYC ${status} successfully`,
+      data: kyc
+    });
+
+  } catch (error) {
+
+    console.error("Admin Update KYC Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update KYC"
+    });
+
+  }
 };
 
 const getKycsList = async (req, res) => {

@@ -1,78 +1,193 @@
 const { PayoutAccount } = require("../../models/payoutAccount");
 const { User } = require("../../models/user");
 const { KYC } = require("../../models/kyc");
+const { verifyBankAccount } = require("../../services/zoopBankVerification");
+
+// =====================================================
+// CREATE PAYOUT ACCOUNT
+// =====================================================
 
 const createPayoutAccount = async (req, res) => {
-  const { id: userId } = req.user;
-  const { bankDetails } = req.body;
+  try {
+    const { id: userId } = req.user;
+    const { bankDetails } = req.body;
 
-  const user = await User.findById(userId);
-  if (!user) return res.status(404).json({ success: false, message: "User not found" });
-  
-  const kyc = await KYC.findOne({ userId });
-  if (!kyc) {
-    return res.status(400).json({ 
-      success: false, 
-      message: "Complete KYC before adding payout details." 
+    // Check user
+    const user = await User.findById(userId);
+    if (!user)
+      return res
+        .status(404)
+        .json({ success: false, message: "User not found" });
+
+    // Check KYC completed
+    const kyc = await KYC.findOne({ userId });
+    if (!kyc)
+      return res.status(400).json({
+        success: false,
+        message: "Complete KYC before adding payout details.",
+      });
+
+    // Prevent duplicate payout account
+    const existing = await PayoutAccount.findOne({ userId });
+
+if (existing && existing.status !== "rejected") {
+  return res.status(400).json({
+    success: false,
+    message: "Payout account already submitted. Please update instead.",
+  });
+}
+
+    // =====================================================
+    // STEP 1: SAVE PAYOUT ACCOUNT (PENDING)
+    // =====================================================
+
+    const payout = await PayoutAccount.create({
+      userId,
+      bankDetails,
+      verificationProvider: "zoop",
+      status: "pending",
     });
-  }
 
-  const existing = await PayoutAccount.findOne({ userId });
-  if (existing) {
-    return res.status(400).json({
+    // =====================================================
+    // STEP 2: CALL ZOOP BANK VERIFICATION API
+    // =====================================================
+
+    const zoopResponse = await verifyBankAccount(bankDetails);
+
+    let status = "rejected";
+    let rejectionReason = null;
+
+    // =====================================================
+    // STEP 3: PROCESS ZOOP RESPONSE
+    // =====================================================
+
+    if (zoopResponse && zoopResponse.response_status === "SUCCESS") {
+      const result = zoopResponse.result;
+
+      if (result?.account_exists) {
+        // If name matches properly
+        if (result.name_match_score >= 0.8) {
+          status = "approved";
+        } else {
+          status = "review_required";
+        }
+      } else {
+        status = "rejected";
+        rejectionReason = "Bank account not found";
+      }
+    } else {
+      status = "rejected";
+      rejectionReason = "Bank verification service failed";
+    }
+
+    // =====================================================
+    // STEP 4: UPDATE PAYOUT ACCOUNT STATUS
+    // =====================================================
+
+    const updatedPayout = await PayoutAccount.findByIdAndUpdate(
+      payout._id,
+      {
+        status,
+        rejectionReason,
+        verificationResponse: zoopResponse,
+        verifiedAt: status === "approved" ? new Date() : null,
+      },
+      { new: true }
+    );
+
+    // Update onboarding step
+    await User.findByIdAndUpdate(userId, { hostOnboardingStep: 4 });
+
+    res.status(201).json({
+      success: true,
+      message: "Payout account processed successfully",
+      data: updatedPayout,
+    });
+  } catch (error) {
+    console.error("Create payout error:", error);
+
+    res.status(500).json({
       success: false,
-      message: "Payout account already submitted. Please update instead."
+      message: "Server error",
     });
   }
-
-  const payout = await PayoutAccount.create({
-    userId,
-    bankDetails,
-  });
-
-  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 4 });
-
-  res.status(201).json({
-    success: true,
-    message: "Payout account created successfully",
-    data: payout,
-  });
 };
 
-const updatePayoutAccount = async (req, res) => {
-  const { id: userId } = req.user;
-  const { bankDetails } = req.body;
+// =====================================================
+// UPDATE PAYOUT ACCOUNT
+// =====================================================
 
-  const payoutAccount = await PayoutAccount.findOne({ userId }).lean();
-  if (!payoutAccount) {
-    return res.status(404).json({
+const updatePayoutAccount = async (req, res) => {
+  try {
+    const { id: userId } = req.user;
+    const { bankDetails } = req.body;
+
+    const payoutAccount = await PayoutAccount.findOne({ userId });
+
+    if (!payoutAccount) {
+      return res.status(404).json({
+        success: false,
+        message: "Payout account not found. Please create it first.",
+      });
+    }
+
+    // =====================================================
+    // VERIFY BANK AGAIN USING ZOOP
+    // =====================================================
+
+    const zoopResponse = await verifyBankAccount(bankDetails);
+
+    let status = "rejected";
+    let rejectionReason = null;
+
+    if (zoopResponse && zoopResponse.response_status === "SUCCESS") {
+      const result = zoopResponse.result;
+
+      if (result?.account_exists) {
+        if (result.name_match_score >= 0.8) {
+          status = "approved";
+        } else {
+          status = "review_required";
+        }
+      } else {
+        status = "rejected";
+        rejectionReason = "Bank account not found";
+      }
+    } else {
+      status = "rejected";
+      rejectionReason = "Bank verification service failed";
+    }
+
+    const updated = await PayoutAccount.findOneAndUpdate(
+      { userId },
+      {
+        $set: {
+          bankDetails,
+          verificationProvider: "zoop",
+          verificationResponse: zoopResponse,
+          status,
+          rejectionReason,
+          verifiedAt: status === "approved" ? new Date() : null,
+        },
+      },
+      { new: true }
+    );
+
+    await User.findByIdAndUpdate(userId, { hostOnboardingStep: 4 });
+
+    res.json({
+      success: true,
+      message: "Payout account updated successfully",
+      data: updated,
+    });
+  } catch (error) {
+    console.error("Update payout error:", error);
+
+    res.status(500).json({
       success: false,
-      message: "Payout account not found. Please create it first."
+      message: "Server error",
     });
   }
-
-  const updatedData = { ...payoutAccount };
-
-  if (bankDetails) {
-    updatedData.bankDetails = {
-      ...payoutAccount.bankDetails,
-      ...updates.bankDetails,
-    };
-  }
-
-  const savedPayout = await PayoutAccount.findOneAndUpdate(
-    { userId },
-    { $set: updatedData },
-    { new: true }
-  );
-
-  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 4 });
-
-  res.json({
-    success: true,
-    message: "Payout account updated successfully",
-    data: savedPayout
-  });
 };
 
 module.exports = {
