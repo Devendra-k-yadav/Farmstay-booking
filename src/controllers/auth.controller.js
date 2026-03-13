@@ -2,7 +2,6 @@ const _ = require("lodash");
 const jwt = require("jsonwebtoken");
 const { User } = require("../models/user");
 const { Token } = require("../models/token");
-const { Otp } = require("../models/otp");
 const { handleOtpVerification } = require("../utils/otpHandler");
 
 const authenticateUser = async (req, res) => {
@@ -32,8 +31,6 @@ const authenticateUser = async (req, res) => {
   const accessToken = user.generateAccessToken();
   const refreshToken = await user.generateRefreshToken();
   
-  await Otp.deleteOne(filter);
-    
   user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone", "roles"]);
 
   res.cookie("refreshToken", refreshToken, {
@@ -53,6 +50,9 @@ const authenticateUser = async (req, res) => {
 
 const refreshToken = async (req, res) => {
   const refreshToken = req.cookies?.refreshToken;
+
+  console.log("cookies---", req.cookies);
+  
 
   if (!refreshToken) {
     return res.status(401).json({ success: false, message: "Refresh token is missing." });

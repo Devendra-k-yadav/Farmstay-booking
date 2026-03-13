@@ -43,10 +43,6 @@ const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinute
     return { success: false, status: 404, message: "OTP not found. Please request a new one." };
   }
 
-  if (otpData.isVerified) {
-    return { success: false, status: 400, message: "OTP already verified." };
-  }
-
   if (otpData.isBlocked) {
     if (moment().isBefore(otpData.blockedUntil)) {
       return {
@@ -63,7 +59,7 @@ const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinute
   const isExpired = moment().isAfter(moment(otpData.expiredAt));
 
   if (isExpired) {
-    await Otp.deleteOne(filter);
+    await Otp.deleteOne({ _id: otpData._id });
     return {
       success: false,
       status: 410,
@@ -86,12 +82,9 @@ const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinute
     return { success: false, status: 400, message: "Invalid OTP." };
   }
 
-  otpData.isVerified = true;
-  otpData.attempts = 0;
-
-  await otpData.save();
-
   const sessionToken = otpData.generateOtpSessionToken();
+
+  await Otp.deleteOne({ _id: otpData._id });
 
   return { success: true, message: "OTP verified!", sessionToken };
 };
