@@ -33,7 +33,8 @@ const registerUser = async (req, res) => {
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: true,
-    sameSite: "strict",
+    sameSite: "none",
+    domain: ".inc1.devtunnels.ms",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 

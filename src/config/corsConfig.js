@@ -1,4 +1,4 @@
-const allowedOrigins = ["http://localhost:3000"];
+const allowedOrigins = ["http://localhost:3000", "https://1d859d9m-3000.inc1.devtunnels.ms"];
 
 const corsOptions = {
   origin: function (origin, callback) {
@@ -30,7 +30,7 @@ const corsOptions = {
     "device-type",
     "Accept",
     "Origin",
-    "ngrok-skip-browser-warning"
+    "ngrok-skip-browser-warning",
   ],
 
   exposedHeaders: [
