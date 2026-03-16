@@ -25,6 +25,7 @@ const registerUser = async (req, res) => {
     "email",
     "phone",
     "roles",
+    "isHostVerified",
     "dateOfBirth",
     "hostOnboardingStep",
   ]);

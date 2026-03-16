@@ -31,7 +31,7 @@ const authenticateUser = async (req, res) => {
   const accessToken = user.generateAccessToken();
   const refreshToken = await user.generateRefreshToken();
   
-  user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone", "roles"]);
+  user = _.pick(user.toObject(), ["_id", "firstName", "lastName", "email", "phone", "roles", "isHostVerified", "dateOfBirth", "hostOnboardingStep"]);
 
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
@@ -49,10 +49,7 @@ const authenticateUser = async (req, res) => {
 };
 
 const refreshToken = async (req, res) => {
-  const refreshToken = req.cookies?.refreshToken;
-
-  console.log("cookies---", req.cookies);
-  
+  const refreshToken = req.cookies?.refreshToken || req.headers["cookies"];
 
   if (!refreshToken) {
     return res.status(401).json({ success: false, message: "Refresh token is missing." });
@@ -73,7 +70,7 @@ const refreshToken = async (req, res) => {
     return res.status(401).json({ success: false, message: "Invalid refresh token." });
   }
 
-  const user = await User.findById(decoded.id).select("firstName lastName imageUrl email phone roles permissionVersion");
+  const user = await User.findById(decoded.id).select("firstName lastName imageUrl email phone roles isHostVerified permissionVersion");
   if (!user) {
     res.clearCookie("refreshToken");
     return res.status(404).json({ success: false, message: "User not found." });

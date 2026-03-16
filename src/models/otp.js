@@ -57,7 +57,6 @@ otpSchema.methods.generateOtpSessionToken = function () {
     id: this._id,
     email: this.email,
     phone: this.phone,
-    purpose: "register",
   };
 
   return jwt.sign(payload, process.env.OTP_SESSION_SECRET, {
