@@ -2,75 +2,127 @@ const { User } = require("../../models/user");
 const { Farmhouse } = require("../../models/farmhouse");
 const { FarmhouseReview } = require("../../models/farmhouseReview");
 
-exports.getAllHosts = async (req,res)=>{
+exports.getAllHosts = async (req, res) => {
+  try {
+    const hosts = await User.find({ roles: "host" })
+      .select("firstName lastName email phone isHostVerified isActive createdAt");
 
-const hosts = await User.find({ roles:"host" })
-.select("firstName lastName email phone isHostVerified createdAt");
-
-res.json({success:true,data:hosts});
-
+    res.json({ success: true, data: hosts });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
+exports.getHostDetails = async (req, res) => {
+  try {
+    const host = await User.findOne({
+      _id: req.params.hostId,
+      roles: "host",
+    });
 
-exports.getHostDetails = async (req,res)=>{
+    if (!host) {
+      return res.status(404).json({
+        success: false,
+        message: "Host not found",
+      });
+    }
 
-const host = await User.findById(req.params.hostId);
-
-res.json({success:true,data:host});
-
+    res.json({ success: true, data: host });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
+exports.getHostProperties = async (req, res) => {
+  try {
+    const properties = await Farmhouse.find({
+      ownerId: req.params.hostId,
+      isDeleted: false,
+    });
 
-exports.getHostProperties = async (req,res)=>{
-
-const properties = await Farmhouse.find({
-ownerId:req.params.hostId,
-isDeleted:false
-});
-
-res.json({success:true,data:properties});
-
+    res.json({ success: true, data: properties });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
+exports.getHostReviews = async (req, res) => {
+  try {
+    const properties = await Farmhouse.find({
+      ownerId: req.params.hostId,
+      isDeleted: false,
+    }).select("_id");
 
-exports.getHostReviews = async (req,res)=>{
+    const ids = properties.map((p) => p._id);
 
-const properties = await Farmhouse.find({
-ownerId:req.params.hostId
-}).select("_id");
+    const reviews = await FarmhouseReview.find({
+      farmhouseId: { $in: ids },
+    });
 
-const ids = properties.map(p=>p._id);
-
-const reviews = await FarmhouseReview.find({
-farmhouseId:{ $in: ids }
-});
-
-res.json({success:true,data:reviews});
-
+    res.json({ success: true, data: reviews });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
+exports.updateHostStatus = async (req, res) => {
+  try {
+    const { isActive } = req.body;
 
-exports.updateHostStatus = async (req,res)=>{
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isActive must be true or false",
+      });
+    }
 
-const host = await User.findByIdAndUpdate(
-req.params.hostId,
-{ isActive:req.body.isActive },
-{ new:true }
-);
+    const host = await User.findOneAndUpdate(
+      { _id: req.params.hostId, roles: "host" },
+      { isActive },
+      { new: true }
+    );
 
-res.json({success:true,data:host});
+    if (!host) {
+      return res.status(404).json({
+        success: false,
+        message: "Host not found",
+      });
+    }
 
+    res.json({ success: true, data: host });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };
 
+exports.updatePropertyStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
 
-exports.updatePropertyStatus = async (req,res)=>{
+    const allowedStatuses = ["active", "suspended", "deactivated"];
 
-const property = await Farmhouse.findByIdAndUpdate(
-req.params.propertyId,
-{ status:req.body.status },
-{ new:true }
-);
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status value",
+      });
+    }
 
-res.json({success:true,data:property});
+    const property = await Farmhouse.findOneAndUpdate(
+      { _id: req.params.propertyId, isDeleted: false },
+      { status },
+      { new: true }
+    );
 
+    if (!property) {
+      return res.status(404).json({
+        success: false,
+        message: "Property not found",
+      });
+    }
+
+    res.json({ success: true, data: property });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
 };

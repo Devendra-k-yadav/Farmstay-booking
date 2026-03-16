@@ -6,6 +6,7 @@ const authorizeRole = require("../../middlewares/authorizeRole");
 const authorizePermission = require("../../middlewares/authorizePermission");
 const validateMongoId = require("../../middlewares/validateMongoId");
 
+
 const controller = require("../../controllers/admin/host.controller");
 
 router.get(
