@@ -8,7 +8,7 @@ const updateKycStatus = async (req, res) => {
     const { status, rejectionReason } = req.body;
 
     const allowedStatuses = [
-      "review-required",
+      "review_required",
       "approved",
       "rejected"
     ];

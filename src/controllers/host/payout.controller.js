@@ -76,8 +76,8 @@ if (existing && existing.status !== "rejected") {
         rejectionReason = "Bank account not found";
       }
     } else {
-      status = "rejected";
-      rejectionReason = "Bank verification service failed";
+      status = "pending";
+      rejectionReason = "Bank verification service failed,pending admin review";
     }
 
     // =====================================================
@@ -154,8 +154,8 @@ const updatePayoutAccount = async (req, res) => {
         rejectionReason = "Bank account not found";
       }
     } else {
-      status = "rejected";
-      rejectionReason = "Bank verification service failed";
+      status = "pending";
+      rejectionReason = "Bank verification service failed,pending admin review";
     }
 
     const updated = await PayoutAccount.findOneAndUpdate(

@@ -2,127 +2,123 @@ const { User } = require("../../models/user");
 const { Farmhouse } = require("../../models/farmhouse");
 const { FarmhouseReview } = require("../../models/farmhouseReview");
 
-exports.getAllHosts = async (req, res) => {
-  try {
-    const hosts = await User.find({ roles: "host" })
-      .select("firstName lastName email phone isHostVerified isActive createdAt");
+const asyncHandler = require("../../middlewares/asyncHandler");
 
-    res.json({ success: true, data: hosts });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+// ===============================
+// GET ALL HOSTS
+// ===============================
+exports.getAllHosts = asyncHandler(async (req, res) => {
+  const hosts = await User.find({ roles: "host" })
+    .select("firstName lastName email phone isHostVerified isActive createdAt")
+    .lean();
+
+  res.json({ success: true, data: hosts });
+});
+
+// ===============================
+// GET HOST DETAILS
+// ===============================
+exports.getHostDetails = asyncHandler(async (req, res) => {
+  const host = await User.findOne({
+    _id: req.validId,
+    roles: "host",
+  }).lean();
+
+  if (!host) {
+    const err = new Error("Host not found");
+    err.statusCode = 404;
+    throw err;
   }
-};
 
-exports.getHostDetails = async (req, res) => {
-  try {
-    const host = await User.findOne({
-      _id: req.params.hostId,
-      roles: "host",
-    });
+  res.json({ success: true, data: host });
+});
 
-    if (!host) {
-      return res.status(404).json({
-        success: false,
-        message: "Host not found",
-      });
-    }
+// ===============================
+// GET HOST PROPERTIES
+// ===============================
+exports.getHostProperties = asyncHandler(async (req, res) => {
+  const properties = await Farmhouse.find({
+    ownerId: req.validId,
+    isDeleted: false,
+  }).lean();
 
-    res.json({ success: true, data: host });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  res.json({ success: true, data: properties });
+});
+
+// ===============================
+// GET HOST REVIEWS
+// ===============================
+exports.getHostReviews = asyncHandler(async (req, res) => {
+  const ids = await Farmhouse.distinct("_id", {
+    ownerId: req.validId,
+    isDeleted: false,
+  });
+
+  const reviews = await FarmhouseReview.find({
+    farmhouseId: { $in: ids },
+  }).lean();
+
+  res.json({ success: true, data: reviews });
+});
+
+// ===============================
+// UPDATE HOST STATUS
+// ===============================
+exports.updateHostStatus = asyncHandler(async (req, res) => {
+  const { isActive } = req.body;
+
+  if (typeof isActive !== "boolean") {
+    const err = new Error("isActive must be true or false");
+    err.statusCode = 400;
+    throw err;
   }
-};
 
-exports.getHostProperties = async (req, res) => {
-  try {
-    const properties = await Farmhouse.find({
-      ownerId: req.params.hostId,
-      isDeleted: false,
-    });
+  const host = await User.findOneAndUpdate(
+    { _id: req.validId, roles: "host" },
+    { isActive },
+    { new: true, runValidators: true }
+  ).lean();
 
-    res.json({ success: true, data: properties });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  if (!host) {
+    const err = new Error("Host not found");
+    err.statusCode = 404;
+    throw err;
   }
-};
 
-exports.getHostReviews = async (req, res) => {
-  try {
-    const properties = await Farmhouse.find({
-      ownerId: req.params.hostId,
-      isDeleted: false,
-    }).select("_id");
+  res.json({ success: true, data: host });
+});
 
-    const ids = properties.map((p) => p._id);
+// ===============================
+// UPDATE PROPERTY STATUS
+// ===============================
+exports.updatePropertyStatus = asyncHandler(async (req, res) => {
+  const { status, rejectionReason } = req.body;
 
-    const reviews = await FarmhouseReview.find({
-      farmhouseId: { $in: ids },
-    });
+  const allowedStatuses = ["draft", "pending", "active", "inactive", "rejected"];
 
-    res.json({ success: true, data: reviews });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  if (!allowedStatuses.includes(status)) {
+    const err = new Error("Invalid status value");
+    err.statusCode = 400;
+    throw err;
   }
-};
 
-exports.updateHostStatus = async (req, res) => {
-  try {
-    const { isActive } = req.body;
+  const updateData = { status };
 
-    if (typeof isActive !== "boolean") {
-      return res.status(400).json({
-        success: false,
-        message: "isActive must be true or false",
-      });
-    }
-
-    const host = await User.findOneAndUpdate(
-      { _id: req.params.hostId, roles: "host" },
-      { isActive },
-      { new: true }
-    );
-
-    if (!host) {
-      return res.status(404).json({
-        success: false,
-        message: "Host not found",
-      });
-    }
-
-    res.json({ success: true, data: host });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  if (status === "rejected") {
+    updateData.rejectionReason = rejectionReason || "Rejected by admin";
   }
-};
 
-exports.updatePropertyStatus = async (req, res) => {
-  try {
-    const { status } = req.body;
+  const property = await Farmhouse.findOneAndUpdate(
+    { _id: req.validId, isDeleted: false },
+    updateData,
+    { new: true, runValidators: true }
+  ).lean();
 
-    const allowedStatuses = ["active", "suspended", "deactivated"];
-
-    if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid status value",
-      });
-    }
-
-    const property = await Farmhouse.findOneAndUpdate(
-      { _id: req.params.propertyId, isDeleted: false },
-      { status },
-      { new: true }
-    );
-
-    if (!property) {
-      return res.status(404).json({
-        success: false,
-        message: "Property not found",
-      });
-    }
-
-    res.json({ success: true, data: property });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  if (!property) {
+    const err = new Error("Property not found");
+    err.statusCode = 404;
+    throw err;
   }
-};
+
+  res.json({ success: true, data: property });
+});
