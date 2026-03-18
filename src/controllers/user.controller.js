@@ -3,7 +3,6 @@ const { User } = require("../models/user");
 const { PayoutAccount } = require("../models/payoutAccount");
 const { Farmhouse } = require("../models/farmhouse");
 const { KYC } = require("../models/kyc");
-const { Otp } = require("../models/otp");
 
 const registerUser = async (req, res) => {
   const { email, phone, ...rest } = req.body;
@@ -14,17 +13,11 @@ const registerUser = async (req, res) => {
     return res.status(400).json({ success: false, message: "Email or phone already registered." });
   }
 
-  const verifiedOtp = await Otp.findOne({ ...filter, isVerified: true });
-  if (!verifiedOtp) {
-    return res.status(400).json({ success: false, message: "Email or phone not verified by OTP." });
-  }
-
   let newUser = await User.create({ ...filter, ...rest });
+
   const accessToken = newUser.generateAccessToken();
   const refreshToken = await newUser.generateRefreshToken();
 
-  await Otp.deleteOne({ _id: verifiedOtp._id });
-  
   newUser = _.pick(newUser.toObject(), [
     "_id",
     "firstName",
@@ -32,16 +25,24 @@ const registerUser = async (req, res) => {
     "email",
     "phone",
     "roles",
+    "isHostVerified",
     "dateOfBirth",
     "hostOnboardingStep",
   ]);
+
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "none",
+    domain: ".inc1.devtunnels.ms",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
 
   res.status(201).json({
     success: true,
     message: "User registered successfully",
     data: newUser,
     accessToken,
-    refreshToken,
   });
 };
 
@@ -103,7 +104,71 @@ const getMyProfile = async (req, res) => {
   });
 };
 
+const updateContactInfo = async (req, res) => {
+  const { id: userId } = req.user;
+  const { email, phone } = req.otpSession;
+
+  if (!email && !phone) {
+    return res.status(400).json({ success: false, message: "No contact info found in session token" });
+  }
+
+  const filter = email ? { email } : { phone };
+
+  const existingUser = await User.findOne({ ...filter, _id: { $ne: userId } });
+  if (existingUser) {
+    return res.status(400).json({ success: false, message: "Email or phone already in use." });
+  }
+
+  const updateData = email ? { email } : { phone };
+
+  const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).lean();
+
+  res.json({
+    success: true,
+    message: "Contact info updated successfully",
+    data: {
+      id: updatedUser._id,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+    },
+  });
+};
+
+const updateProfile = async (req, res) => {
+  const { id: userId } = req.user;
+  const { firstName, lastName, dateOfBirth } = req.body;
+
+  const updateData = {};
+
+  if (firstName !== undefined) updateData.firstName = firstName.trim();
+  if (lastName !== undefined) updateData.lastName = lastName.trim();
+  if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth;
+
+  const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true, runValidators: true }).lean();
+
+  if (!updatedUser) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+
+  return res.json({
+    success: true,
+    message: "Profile updated successfully",
+    data: {
+      id: updatedUser._id,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      dateOfBirth: updatedUser.dateOfBirth,
+    },
+  });
+};
+
 module.exports = {
   getMyProfile,
   registerUser,
+  updateContactInfo,
+  updateProfile,
 };

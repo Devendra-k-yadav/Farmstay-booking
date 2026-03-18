@@ -2,6 +2,7 @@ const Joi = require("joi");
 Joi.objectId = require("joi-objectid")(Joi);
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 const errorHandler = require("./middlewares/errorHandler");
 const corsOptions = require("./config/corsConfig");
 const verifyHeaders = require("./middlewares/verifyHeaders");
@@ -23,6 +24,7 @@ const hostPermissionMasterRoute = require("./routes/host/permission.master.route
 const farmhouseHostBookingRoute = require("./routes/host/farmhouse.booking.routes");
 
 // admin routes
+const adminUserRoute = require("./routes/admin/user.routes");
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
 const adminPayoutRoute = require("./routes/admin/payout.routes");
 const adminFarmhouseRoute = require("./routes/admin/farmhouse.routes");
@@ -37,10 +39,14 @@ const adminHostRoutes = require("./routes/admin/host.routes");
 const app = express();
 
 // Middlewares
-app.use(verifyHeaders);
 app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+app.use(verifyHeaders);
 
 if (process.env.NODE_ENV === "development") {
   const morgan = require("morgan");
@@ -67,6 +73,7 @@ app.use("/api/host/bookings", farmhouseHostBookingRoute);
 
 
 // admin API's
+app.use("/api/admin/users", adminUserRoute);
 app.use("/api/admin/kyc", adminUserKycRoute);
 app.use("/api/admin/payout", adminPayoutRoute);
 app.use("/api/admin/farmhouse", adminFarmhouseRoute);

@@ -32,7 +32,23 @@ const validateCreateSubUser = (data) => {
   return schema.validate(data);
 };
 
+const validateUpdateProfile = (data) => {
+  const schema = Joi.object({
+    firstName: Joi.string().trim().min(2).max(50).optional(),
+    lastName: Joi.string().trim().min(2).max(50).optional(),
+    dateOfBirth: Joi.date().iso().max("now").optional(),
+  })
+    .min(1)
+    .messages({
+      "object.min": "At least one field (firstName, lastName, or dateOfBirth) is required to update.",
+      "date.max": "Date of birth cannot be in the future",
+    });
+
+  return schema.validate(data);
+};
+
 module.exports = {
   validateUserRegistration,
   validateCreateSubUser,
+  validateUpdateProfile,
 };

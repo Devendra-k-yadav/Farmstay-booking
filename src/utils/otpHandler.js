@@ -38,44 +38,55 @@ const handleOtpRequest = async ({ filter }) => {
 
 const handleOtpVerification = async ({ filter, otp, maxAttempts = 3, blockMinutes = 10 }) => {
   const otpData = await Otp.findOne(filter);
+
   if (!otpData) {
     return { success: false, status: 404, message: "OTP not found. Please request a new one." };
   }
 
-  const blockedUntil = moment(otpData.blockedUntil);
-  if (otpData.isBlocked && moment().isSameOrBefore(blockedUntil)) {
-    return {
-      success: false,
-      status: 429,
-      message: "Too many failed attempts. Please try again later.",
-    };
+  if (otpData.isBlocked) {
+    if (moment().isBefore(otpData.blockedUntil)) {
+      return {
+        success: false,
+        status: 429,
+        message: "Too many failed attempts. Please try again later."
+      };
+    }
+
+    otpData.isBlocked = false;
+    otpData.attempts = 0;
   }
 
   const isExpired = moment().isAfter(moment(otpData.expiredAt));
+
   if (isExpired) {
-    await Otp.deleteOne(filter);
+    await Otp.deleteOne({ _id: otpData._id });
     return {
       success: false,
       status: 410,
-      message: "The OTP has expired. Please request a new one to continue.",
+      message: "The OTP has expired. Please request a new one to continue."
     };
   }
 
   const isValidOtp = await bcrypt.compare(otp, otpData.otp);
+
   if (!isValidOtp) {
     otpData.attempts += 1;
+
     if (otpData.attempts >= maxAttempts) {
       otpData.isBlocked = true;
       otpData.blockedUntil = moment().add(blockMinutes, "minutes").toDate();
     }
+
     await otpData.save();
 
     return { success: false, status: 400, message: "Invalid OTP." };
   }
 
-  await Otp.findOneAndUpdate(filter, { isVerified: true });
-  
-  return { success: true, message: "OTP verified!" };
-}
+  const sessionToken = otpData.generateOtpSessionToken();
+
+  await Otp.deleteOne({ _id: otpData._id });
+
+  return { success: true, message: "OTP verified!", sessionToken };
+};
 
 module.exports = { handleOtpRequest, handleOtpVerification };

@@ -5,6 +5,10 @@ const authenticateUser = require("../../middlewares/auth");
 const authorizeRole = require("../../middlewares/authorizeRole");
 const authorizePermission = require("../../middlewares/authorizePermission");
 const validateMongoId = require("../../middlewares/validateMongoId");
+const authenticateUser = require("../../middlewares/auth");
+const authorizeRole = require("../../middlewares/authorizeRole");
+const userController = require("../../controllers/admin/user.controller");
+
 
 const controller = require("../../controllers/admin/user.controller");
 
@@ -43,5 +47,7 @@ router.patch(
   [authenticateUser, authorizeRole("admin","sub-admin"), authorizePermission(), validateMongoId("userId")],
   controller.updateUserStatus
 );
+
+router.route("/me").get([authenticateUser, authorizeRole("admin", "sub-admin")], userController.getMyProfile);
 
 module.exports = router;
