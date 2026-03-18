@@ -104,7 +104,71 @@ const getMyProfile = async (req, res) => {
   });
 };
 
+const updateContactInfo = async (req, res) => {
+  const { id: userId } = req.user;
+  const { email, phone } = req.otpSession;
+
+  if (!email && !phone) {
+    return res.status(400).json({ success: false, message: "No contact info found in session token" });
+  }
+
+  const filter = email ? { email } : { phone };
+
+  const existingUser = await User.findOne({ ...filter, _id: { $ne: userId } });
+  if (existingUser) {
+    return res.status(400).json({ success: false, message: "Email or phone already in use." });
+  }
+
+  const updateData = email ? { email } : { phone };
+
+  const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).lean();
+
+  res.json({
+    success: true,
+    message: "Contact info updated successfully",
+    data: {
+      id: updatedUser._id,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+    },
+  });
+};
+
+const updateProfile = async (req, res) => {
+  const { id: userId } = req.user;
+  const { firstName, lastName, dateOfBirth } = req.body;
+
+  const updateData = {};
+
+  if (firstName !== undefined) updateData.firstName = firstName.trim();
+  if (lastName !== undefined) updateData.lastName = lastName.trim();
+  if (dateOfBirth !== undefined) updateData.dateOfBirth = dateOfBirth;
+
+  const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true, runValidators: true }).lean();
+
+  if (!updatedUser) {
+    return res.status(404).json({ success: false, message: "User not found" });
+  }
+
+  return res.json({
+    success: true,
+    message: "Profile updated successfully",
+    data: {
+      id: updatedUser._id,
+      firstName: updatedUser.firstName,
+      lastName: updatedUser.lastName,
+      email: updatedUser.email,
+      phone: updatedUser.phone,
+      dateOfBirth: updatedUser.dateOfBirth,
+    },
+  });
+};
+
 module.exports = {
   getMyProfile,
   registerUser,
+  updateContactInfo,
+  updateProfile,
 };
