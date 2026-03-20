@@ -48,4 +48,9 @@ router.route("/:id")
 router.route("/")
   .post([authenticateUser, upload.array("images"), validator(validateFarmhouseCreate)], farmhouseController.createFarmhouse);
 
+  router.patch(
+  "/:id/submit",
+  [authenticateUser, validateMongoId()],
+  farmhouseController.submitFarmhouse
+);
 module.exports = router;

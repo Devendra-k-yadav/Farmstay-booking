@@ -3,6 +3,8 @@ const { Farmhouse } = require("../../models/farmhouse");
 const { User } = require("../../models/user");
 const { randomString } = require("../../utils/stringUtils");
 const createS3Client = require("../../config/s3");
+const { KYC } = require("../../models/kyc");
+const { PayoutAccount } = require("../../models/payoutAccount");
 
 const farmhouseStep1 = async (req, res) => {
   const { id: userId } = req.user;
@@ -24,23 +26,20 @@ const farmhouseStep1 = async (req, res) => {
 
   const locationData = { ...location };
 
-  // Convert lat/lng → GeoJSON
   if (location?.coordinates?.lat && location?.coordinates?.lng) {
     locationData.locationPoint = {
       type: "Point",
-      coordinates: [
-        location.coordinates.lng, // lng first
-        location.coordinates.lat, // lat second
-      ],
+      coordinates: [location.coordinates.lng, location.coordinates.lat],
     };
-
-    // Remove raw coordinates (not part of DB model)
     delete locationData.coordinates;
   }
 
-  let farmhouse;
+  let farmhouse = await Farmhouse.findOne({
+    ownerId: userId,
+    status: "draft",
+  });
 
-  if (user.hostOnboardingStep === 0) {
+  if (!farmhouse) {
     farmhouse = await Farmhouse.create({
       ownerId: userId,
       name,
@@ -62,8 +61,8 @@ const farmhouseStep1 = async (req, res) => {
     });
   }
 
-  farmhouse = await Farmhouse.findOneAndUpdate(
-    { ownerId: userId, status: "draft" },
+  farmhouse = await Farmhouse.findByIdAndUpdate(
+    farmhouse._id,
     {
       name,
       location: locationData,
@@ -75,13 +74,6 @@ const farmhouseStep1 = async (req, res) => {
     },
     { new: true }
   );
-
-  if (!farmhouse) {
-    return res.status(404).json({
-      success: false,
-      message: "Farmhouse not found for update",
-    });
-  }
 
   res.json({
     success: true,
@@ -224,7 +216,7 @@ const createFarmhouse = async (req, res) => {
     amenities,
     description,
     images,
-    status: "pending",
+    status: "draft",
   });
 
   res.status(201).json({
@@ -434,6 +426,76 @@ const getMyFarmhouses = async (req, res) => {
   res.json({ success: true, data: farmhouses });
 };
 
+const submitFarmhouse = async (req, res) => {
+  try {
+    const { id: farmhouseId } = req.params;
+    const { id: userId } = req.user;
+
+    const farmhouse = await Farmhouse.findOne({
+      _id: farmhouseId,
+      ownerId: userId,
+      isDeleted: false,
+    });
+
+    if (!farmhouse) {
+      return res.status(404).json({
+        success: false,
+        message: "Farmhouse not found or unauthorized",
+      });
+    }
+
+    // ✅ KYC CHECK
+    const kyc = await KYC.findOne({ userId });
+
+    if (!kyc || kyc.status !== "approved") {
+      return res.status(400).json({
+        success: false,
+        message: "Complete KYC before submitting",
+      });
+    }
+
+    // ✅ PAYOUT CHECK
+    const payout = await PayoutAccount.findOne({ userId });
+
+    if (!payout || payout.status !== "approved") {
+      return res.status(400).json({
+        success: false,
+        message: "Complete payout setup before submitting",
+      });
+    }
+
+    // ✅ DATA VALIDATION
+    if (
+      !farmhouse.name ||
+      !farmhouse.location ||
+      !farmhouse.images.length ||
+      !farmhouse.pricePerNight ||
+      !farmhouse.amenities.length ||
+      !farmhouse.description ||
+      !farmhouse.rules
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Complete all steps before submitting",
+      });
+    }
+
+    farmhouse.status = "pending_review";
+    farmhouse.submittedAt = new Date();
+
+    await farmhouse.save();
+
+    res.json({
+      success: true,
+      message: "Farmhouse submitted successfully",
+      data: farmhouse,
+    });
+  } catch (error) {
+    console.error("Submit error:", error);
+    res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
 module.exports = {
   farmhouseStep1,
   farmhouseStep2,
@@ -444,4 +506,5 @@ module.exports = {
   removeFarmhouseImages,
   deleteFarmhouse,
   getMyFarmhouses,
+  submitFarmhouse,
 };

@@ -7,7 +7,7 @@ const asyncHandler = require("../../middlewares/asyncHandler");
 // ===============================
 // GET ALL HOSTS
 // ===============================
-exports.getAllHosts = asyncHandler(async (req, res) => {
+const getAllHosts = asyncHandler(async (req, res) => {
   const hosts = await User.find({ roles: "host" })
     .select("firstName lastName email phone isHostVerified isActive createdAt")
     .lean();
@@ -18,7 +18,7 @@ exports.getAllHosts = asyncHandler(async (req, res) => {
 // ===============================
 // GET HOST DETAILS
 // ===============================
-exports.getHostDetails = asyncHandler(async (req, res) => {
+const getHostDetails = asyncHandler(async (req, res) => {
   const host = await User.findOne({
     _id: req.validId,
     roles: "host",
@@ -36,7 +36,7 @@ exports.getHostDetails = asyncHandler(async (req, res) => {
 // ===============================
 // GET HOST PROPERTIES
 // ===============================
-exports.getHostProperties = asyncHandler(async (req, res) => {
+const getHostProperties = asyncHandler(async (req, res) => {
   const properties = await Farmhouse.find({
     ownerId: req.validId,
     isDeleted: false,
@@ -48,7 +48,7 @@ exports.getHostProperties = asyncHandler(async (req, res) => {
 // ===============================
 // GET HOST REVIEWS
 // ===============================
-exports.getHostReviews = asyncHandler(async (req, res) => {
+const getHostReviews = asyncHandler(async (req, res) => {
   const ids = await Farmhouse.distinct("_id", {
     ownerId: req.validId,
     isDeleted: false,
@@ -64,7 +64,7 @@ exports.getHostReviews = asyncHandler(async (req, res) => {
 // ===============================
 // UPDATE HOST STATUS
 // ===============================
-exports.updateHostStatus = asyncHandler(async (req, res) => {
+const updateHostStatus = asyncHandler(async (req, res) => {
   const { isActive } = req.body;
 
   if (typeof isActive !== "boolean") {
@@ -91,7 +91,7 @@ exports.updateHostStatus = asyncHandler(async (req, res) => {
 // ===============================
 // UPDATE PROPERTY STATUS
 // ===============================
-exports.updatePropertyStatus = asyncHandler(async (req, res) => {
+const updatePropertyStatus = asyncHandler(async (req, res) => {
   const { status, rejectionReason } = req.body;
 
   const allowedStatuses = ["draft", "pending", "active", "inactive", "rejected"];
@@ -122,3 +122,13 @@ exports.updatePropertyStatus = asyncHandler(async (req, res) => {
 
   res.json({ success: true, data: property });
 });
+
+// ✅ EXPORT ALL FUNCTIONS
+module.exports = {
+  getAllHosts,
+  getHostDetails,
+  getHostProperties,
+  getHostReviews,
+  updateHostStatus,
+  updatePropertyStatus,
+};

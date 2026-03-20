@@ -93,7 +93,7 @@ const farmhouseSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["draft", "pending", "active", "inactive", "rejected"],
+      enum: ["draft", "pending","pending_review", "active", "inactive", "rejected"],
       default: "draft",
     },
 

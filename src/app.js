@@ -5,7 +5,7 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const errorHandler = require("./middlewares/errorHandler");
 const corsOptions = require("./config/corsConfig");
-const verifyHeaders = require("./middlewares/verifyHeaders");
+// const verifyHeaders = require("./middlewares/verifyHeaders");
 
 const otpRoute = require("./routes/otp.routes");
 const userRoute = require("./routes/user.routes");
@@ -22,7 +22,7 @@ const hostPayoutRoute = require("./routes/host/payout.routes");
 const hostSubUserRoute = require("./routes/host/subhost.routes");
 const hostPermissionMasterRoute = require("./routes/host/permission.master.routes");
 const farmhouseHostBookingRoute = require("./routes/host/farmhouse.booking.routes");
-
+const onboardingRoute = require("./routes/host/onboarding.routes");
 // admin routes
 const adminUserRoute = require("./routes/admin/user.routes");
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -46,7 +46,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-app.use(verifyHeaders);
+// app.use(verifyHeaders);
 
 if (process.env.NODE_ENV === "development") {
   const morgan = require("morgan");
@@ -70,7 +70,7 @@ app.use("/api/host/farmhouse", hostFarmhouseRoute);
 app.use("/api/host/sub-hosts", hostSubUserRoute);
 app.use("/api/host/permissions", hostPermissionMasterRoute);
 app.use("/api/host/bookings", farmhouseHostBookingRoute);
-
+app.use("/api/host/onboarding", onboardingRoute);
 
 // admin API's
 app.use("/api/admin/users", adminUserRoute);

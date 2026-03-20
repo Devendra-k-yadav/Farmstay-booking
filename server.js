@@ -1,7 +1,10 @@
 const http = require("http");
-const app = require("./src/app");
+const loadEnv = require("./src/utils/loadEnv");   // ✅ move up
+
+loadEnv();   // ✅ LOAD ENV FIRST
+
+const app = require("./src/app");                // ✅ load after env
 const connectDb = require("./src/config/db");
-const loadEnv = require("./src/utils/loadEnv");
 const vaultInit = require("./src/config/vaultConfig");
 
 (async () => {
@@ -9,10 +12,8 @@ const vaultInit = require("./src/config/vaultConfig");
     console.log("🚀 Starting server initialization...");
 
     await vaultInit();
-    loadEnv();
 
     await connectDb();
-    
 
     const PORT = process.env.PORT || 9000;
     const server = http.createServer(app);

@@ -1,26 +1,31 @@
 const { User } = require("../../models/user");
-const { User } = require("../../models/user");
 const { FarmhouseBooking } = require("../../models/farmhouseBooking");
 const { FarmhouseReview } = require("../../models/farmhouseReview");
+const asyncHandler = require("../../middlewares/asyncHandler");
 
-
-const getMyProfile = async (req, res) => {
+// ==============================
+// GET MY PROFILE
+// ==============================
+const getMyProfile = asyncHandler(async (req, res) => {
   const { id: userId } = req.user;
 
-  const user = await User.findById(userId).select("firstName lastName email phone imageUrl roles");
+  const user = await User.findById(userId).select(
+    "firstName lastName email phone imageUrl roles"
+  );
 
-  if (!user) return res.status(404).json({ success: false, message: "User not found" });
+  if (!user) {
+    const err = new Error("User not found");
+    err.statusCode = 404;
+    throw err;
+  }
 
   res.json({ success: true, data: user });
-};
-
-
-const asyncHandler = require("../../middlewares/asyncHandler");
+});
 
 // ==============================
 // GET ALL USERS
 // ==============================
-exports.getAllUsers = asyncHandler(async (req, res) => {
+const getAllUsers = asyncHandler(async (req, res) => {
   let { page = 1, limit = 10 } = req.query;
 
   page = Math.max(1, Number(page));
@@ -53,7 +58,7 @@ exports.getAllUsers = asyncHandler(async (req, res) => {
 // ==============================
 // GET USER DETAILS
 // ==============================
-exports.getUserDetails = asyncHandler(async (req, res) => {
+const getUserDetails = asyncHandler(async (req, res) => {
   const user = await User.findOne({
     _id: req.validId,
     roles: "user",
@@ -76,7 +81,7 @@ exports.getUserDetails = asyncHandler(async (req, res) => {
 // ==============================
 // GET USER REVIEWS
 // ==============================
-exports.getUserReviews = asyncHandler(async (req, res) => {
+const getUserReviews = asyncHandler(async (req, res) => {
   const reviews = await FarmhouseReview.find({ userId: req.validId })
     .populate("farmhouseId", "name location")
     .sort({ createdAt: -1 })
@@ -91,7 +96,7 @@ exports.getUserReviews = asyncHandler(async (req, res) => {
 // ==============================
 // GET USER BOOKINGS
 // ==============================
-exports.getUserBookings = asyncHandler(async (req, res) => {
+const getUserBookings = asyncHandler(async (req, res) => {
   const bookings = await FarmhouseBooking.find({ userId: req.validId })
     .populate("farmhouseId", "name location pricePerNight")
     .sort({ createdAt: -1 })
@@ -104,9 +109,9 @@ exports.getUserBookings = asyncHandler(async (req, res) => {
 });
 
 // ==============================
-// GET USER ORDERS (PAYMENTS)
+// GET USER ORDERS
 // ==============================
-exports.getUserOrders = asyncHandler(async (req, res) => {
+const getUserOrders = asyncHandler(async (req, res) => {
   const bookings = await FarmhouseBooking.find({ userId: req.validId })
     .select("paymentStatus paymentId paymentMethod finalAmount paidAt")
     .sort({ createdAt: -1 })
@@ -121,7 +126,7 @@ exports.getUserOrders = asyncHandler(async (req, res) => {
 // ==============================
 // UPDATE USER STATUS
 // ==============================
-exports.updateUserStatus = asyncHandler(async (req, res) => {
+const updateUserStatus = asyncHandler(async (req, res) => {
   const { isActive } = req.body;
 
   if (typeof isActive !== "boolean") {
@@ -151,7 +156,13 @@ exports.updateUserStatus = asyncHandler(async (req, res) => {
   });
 });
 
-
+// ✅ EXPORT ALL
 module.exports = {
-  getMyProfile
+  getMyProfile,
+  getAllUsers,
+  getUserDetails,
+  getUserReviews,
+  getUserBookings,
+  getUserOrders,
+  updateUserStatus,
 };
