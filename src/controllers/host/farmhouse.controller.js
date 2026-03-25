@@ -1,313 +1,8 @@
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { Farmhouse } = require("../../models/farmhouse");
-const { User } = require("../../models/user");
 const { randomString } = require("../../utils/stringUtils");
 const createS3Client = require("../../config/s3");
 
-const farmhouseStep1 = async (req, res) => {
-  const { id: userId } = req.user;
-
-  const {
-    name,
-    location,
-    capacity,
-    bedrooms,
-    beds,
-    bathrooms,
-    pricePerNight,
-  } = req.body;
-
-  const user = await User.findById(userId).lean();
-  if (!user) {
-    return res.status(404).json({ success: false, message: "User not found" });
-  }
-
-  const locationData = { ...location };
-
-  // Convert lat/lng → GeoJSON
-  if (location?.coordinates?.lat && location?.coordinates?.lng) {
-    locationData.locationPoint = {
-      type: "Point",
-      coordinates: [
-        location.coordinates.lng, // lng first
-        location.coordinates.lat, // lat second
-      ],
-    };
-
-    // Remove raw coordinates (not part of DB model)
-    delete locationData.coordinates;
-  }
-
-  let farmhouse;
-
-  if (user.hostOnboardingStep === 0) {
-    farmhouse = await Farmhouse.create({
-      ownerId: userId,
-      name,
-      location: locationData,
-      capacity,
-      bedrooms,
-      beds,
-      bathrooms,
-      pricePerNight,
-      status: "draft",
-    });
-
-    await User.findByIdAndUpdate(userId, { hostOnboardingStep: 1 });
-
-    return res.json({
-      success: true,
-      message: "Farmhouse step 1 created",
-      data: farmhouse,
-    });
-  }
-
-  farmhouse = await Farmhouse.findOneAndUpdate(
-    { ownerId: userId, status: "draft" },
-    {
-      name,
-      location: locationData,
-      capacity,
-      bedrooms,
-      beds,
-      bathrooms,
-      pricePerNight,
-    },
-    { new: true }
-  );
-
-  if (!farmhouse) {
-    return res.status(404).json({
-      success: false,
-      message: "Farmhouse not found for update",
-    });
-  }
-
-  res.json({
-    success: true,
-    message: "Farmhouse step 1 updated",
-    data: farmhouse,
-  });
-};
-
-const farmhouseStep2 = async (req, res) => {
-  const { id } = req.params;
-  const { files } = req;
-  const { id: userId } = req.user;
-  let { amenities, description } = req.body;
-
-  // 1. Normalize amenities[] from multipart
-  if (amenities && !Array.isArray(amenities)) {
-    amenities = [amenities];
-  }
-
-  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId });
-  if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-  }
-
-  const images = [];
-  if (files && files.length > 0) {
-    const s3 = createS3Client();
-
-    await Promise.all(
-      files.map(async (file) => {
-        const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
-
-        const params = {
-          Bucket: process.env.AWS_BUCKET_NAME,
-          Key: imageName,
-          Body: file.buffer,
-          ContentType: file.mimetype,
-          ACL: "public-read",
-        };
-
-        await s3.send(new PutObjectCommand(params));
-
-        const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
-
-        images.push({ url: imageUrl });
-      })
-    );
-  }
-
-  farmhouse.amenities = amenities || farmhouse.amenities;
-  farmhouse.description = description || farmhouse.description;
-
-  // If no images earlier, set first one as primary
-  if (farmhouse.images.length === 0 && images.length > 0) {
-    images[0].isPrimary = true;
-  }
-
-  farmhouse.images.push(...images);
-  farmhouse.status = "pending";
-  await farmhouse.save();
-
-  await User.findByIdAndUpdate(userId, { hostOnboardingStep: 2 });
-
-  res.json({ success: true, data: farmhouse });
-};
-
-const createFarmhouse = async (req, res) => {
-  const { files } = req;
-  const { id: userId, isHostVerified } = req.user;
-
-  if (!isHostVerified) {
-    return res.status(403).json({
-      success: false,
-      message: "You can add only one farmhouse until your KYC, payout details, and first listing are verified.",
-    });
-  }
-
-  if (!files || files.length === 0) {
-    return res.status(400).json({ success: false, message: "At least one image is required" });
-  }
-
-  const images = [];
-  const s3 = createS3Client();
-
-  await Promise.all(
-    files.map((file) => {
-      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
-
-      const params = {
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: imageName,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-        ACL: "public-read",
-      };
-
-      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
-      images.push({ url: imageUrl });
-
-      return s3.send(new PutObjectCommand(params));
-    })
-  );
-
-  const {
-    name,
-    location,
-    capacity,
-    bedrooms,
-    beds,
-    bathrooms,
-    pricePerNight,
-    amenities,
-    description,
-  } = req.body;
-
-  const locationData = { ...location };
-
-  // Convert lat/lng → GeoJSON
-  if (location?.coordinates?.lat && location?.coordinates?.lng) {
-    locationData.locationPoint = {
-      type: "Point",
-      coordinates: [
-        location.coordinates.lng, // lng first
-        location.coordinates.lat, // lat second
-      ],
-    };
-
-    delete locationData.coordinates;
-  }
-
-  const farmhouse = await Farmhouse.create({
-    ownerId: userId,
-    name,
-    location: locationData,
-    capacity,
-    bedrooms,
-    beds,
-    bathrooms,
-    pricePerNight,
-    amenities,
-    description,
-    images,
-    status: "pending",
-  });
-
-  res.status(201).json({
-    success: true,
-    message: "Farmhouse created successfully",
-    data: farmhouse,
-  });
-};
-
-const updateFarmhouse = async (req, res) => {
-  const { id: farmhouseId } = req.params;
-  const { id: userId } = req.user;
-
-  const farmhouse = await Farmhouse.findOne({
-    _id: farmhouseId,
-    ownerId: userId,
-    isDeleted: false,
-  });
-
-  if (!farmhouse) {
-    return res.status(404).json({
-      success: false,
-      message: "Farmhouse not found or unauthorized",
-    });
-  }
-
-  const updateData = {};
-
-  if (req.body.location) {
-    const { location } = req.body;
-
-    updateData.location = {
-      ...farmhouse.location.toObject(),
-      ...location,
-    };
-
-    // Convert lat/lng → GeoJSON
-    if (location?.coordinates?.lat && location?.coordinates?.lng) {
-      updateData.location.locationPoint = {
-        type: "Point",
-        coordinates: [
-          location.coordinates.lng, // lng first
-          location.coordinates.lat, // lat second
-        ],
-      };
-    }
-
-    // Remove raw coordinates
-    delete updateData.location.coordinates;
-  }
-
-  const allowedFields = [
-    "name",
-    "capacity",
-    "bedrooms",
-    "beds",
-    "bathrooms",
-    "pricePerNight",
-    "amenities",
-    "images",
-    "description",
-    "status",
-    "rejectionReason",
-  ];
-
-  allowedFields.forEach((field) => {
-    if (req.body[field] !== undefined) {
-      updateData[field] = req.body[field];
-    }
-  });
-
-  const updatedFarmhouse = await Farmhouse.findByIdAndUpdate(
-    farmhouseId,
-    { $set: updateData },
-    { new: true }
-  );
-
-  res.json({
-    success: true,
-    message: "Farmhouse updated successfully",
-    data: updatedFarmhouse,
-  });
-};
 
 const setPrimaryFarmhouseImage = async (req, res) => {
   const { id: farmhouseId } = req.params;
@@ -434,14 +129,364 @@ const getMyFarmhouses = async (req, res) => {
   res.json({ success: true, data: farmhouses });
 };
 
+// ==================== new ==================== //
+const createDraft = async (req, res) => {
+  const { propertyType, basics } = req.body;
+  const { id: userId } = req.user;
+
+  const farmhouse = new Farmhouse({
+    ownerId: userId,
+    propertyType,
+    basics,
+    onboardingProgress: {
+      currentStep: "property_details",
+      completedSteps: [],
+    },
+  });
+
+  farmhouse.completeStep("property_details");
+
+  await farmhouse.save();
+
+  res.status(201).json({
+    success: true,
+    message: "Draft created successfully",
+    data: farmhouse,
+    nextStep: farmhouse.onboardingProgress.currentStep,
+    completionPercentage: farmhouse.completionPercentage,
+  });
+};
+
+const updateStep = async (req, res) => {
+  let { id, stepName } = req.params;
+  let { id: userId } = req.user;
+
+  // normalize step name
+  if (stepName === "property-details") {
+    stepName = "property_details";
+  }
+
+  const farmhouse = await Farmhouse.findOne({
+    _id: id,
+    ownerId: userId,
+    isDeleted: false,
+  });
+
+  if (!farmhouse) {
+    return res.status(404).json({
+      success: false,
+      message: "Property not found",
+    });
+  }
+
+  if (farmhouse.status === "published") {
+    return res.status(400).json({
+      success: false,
+      message: "Cannot edit published property",
+    });
+  }
+
+  // STEP HANDLER MAP (cleaner than switch)
+  const stepHandlers = {
+    property_details: () => {
+      if (req.body.propertyType) {
+        farmhouse.propertyType = req.body.propertyType;
+      }
+      if (req.body.basics) {
+        farmhouse.basics = {
+          ...farmhouse.basics,
+          ...req.body.basics,
+        };
+      }
+    },
+
+    location: () => {
+      farmhouse.location = {
+        ...farmhouse.location,
+        ...req.body.location,
+      };
+    },
+
+    amenities: () => {
+      farmhouse.amenities = req.body.amenities || [];
+      farmhouse.specialFeatures = req.body.specialFeatures || [];
+    },
+
+    pricing: () => {
+      farmhouse.pricing = {
+        ...farmhouse.pricing,
+        ...req.body.pricing,
+      };
+    },
+
+    rules: () => {
+      farmhouse.rules = {
+        ...farmhouse.rules,
+        ...req.body.rules,
+      };
+    },
+  };
+
+  const handler = stepHandlers[stepName];
+  console.log(handler, stepName);
+
+  if (!handler) {
+    return res.status(400).json({
+      success: false,
+      message: `Invalid step: ${stepName}`,
+    });
+  }
+
+  // execute step logic
+  handler();
+
+  console.log(farmhouse.location);
+
+  // mark step complete
+  farmhouse.completeStep(stepName);
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: `${stepName} updated successfully`,
+    data: farmhouse,
+    nextStep: farmhouse.onboardingProgress.currentStep,
+    isReadyForReview: farmhouse.isReadyForReview(),
+  });
+};
+
+const uploadImages = async (req, res) => {
+  const { id } = req.params;
+  const { id: userId } = req.user;
+
+  const farmhouse = await Farmhouse.findOne({
+    _id: id,
+    ownerId: userId,
+    isDeleted: false,
+  });
+
+  if (!farmhouse) {
+    return res.status(404).json({
+      success: false,
+      message: "Property not found",
+    });
+  }
+
+  if (farmhouse.status === "published") {
+    return res.status(400).json({
+      success: false,
+      message: "Cannot modify published property",
+    });
+  }
+
+  // ✅ FIX: files from multer.fields()
+  const files = req.files?.images || [];
+
+  if (!files.length) {
+    return res.status(400).json({
+      success: false,
+      message: "No images uploaded",
+    });
+  }
+
+  const s3 = createS3Client();
+
+  // ✅ captions from body (text)
+  let captions = req.body.captions || [];
+
+  // handle single caption case
+  if (!Array.isArray(captions)) {
+    captions = [captions];
+  }
+
+  // validate captions
+  for (let i = 0; i < captions.length; i++) {
+    if (captions[i] && captions[i].length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: `Caption at index ${i} exceeds 100 characters`,
+      });
+    }
+  }
+
+  const existingImagesCount = farmhouse.images.length;
+  const uploadedImages = [];
+
+  await Promise.all(
+    files.map(async (file, index) => {
+      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
+
+      const params = {
+        Bucket: process.env.AWS_BUCKET_NAME,
+        Key: imageName,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+        ACL: "public-read",
+      };
+
+      await s3.send(new PutObjectCommand(params));
+
+      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+
+      uploadedImages.push({
+        url: imageUrl,
+        caption: captions[index] || "",
+        isPrimary: existingImagesCount === 0 && index === 0,
+        displayOrder: existingImagesCount + index,
+      });
+    }),
+  );
+
+  // ✅ append images
+  farmhouse.images.push(...uploadedImages);
+
+  // ✅ ensure only one primary image
+  const primaryImages = farmhouse.images.filter((img) => img.isPrimary);
+
+  if (primaryImages.length === 0 && farmhouse.images.length > 0) {
+    farmhouse.images[0].isPrimary = true;
+  }
+
+  if (primaryImages.length > 1) {
+    farmhouse.images.forEach((img, i) => {
+      img.isPrimary = i === 0;
+    });
+  }
+
+  // ✅ mark step complete
+  farmhouse.completeStep("images");
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Images uploaded successfully",
+    data: farmhouse,
+    nextStep: farmhouse.onboardingProgress.currentStep,
+    isReadyForReview: farmhouse.isReadyForReview(),
+  });
+};
+
+const submitForReview = async (req, res) => {
+  const farmhouse = await Farmhouse.findOne({
+    _id: req.params.id,
+    ownerId: req.user.id,
+    isDeleted: false,
+  });
+
+  if (!farmhouse) {
+    return res.status(404).json({
+      success: false,
+      message: "Property not found",
+    });
+  }
+
+  // ❌ prevent invalid states
+  if (farmhouse.status === "published") {
+    return res.status(400).json({
+      success: false,
+      message: "Property is already published",
+    });
+  }
+
+  if (farmhouse.status === "pending_review") {
+    return res.status(400).json({
+      success: false,
+      message: "Property is already submitted for review",
+    });
+  }
+
+  // 🔥 image validation
+  if (farmhouse.images.length < 5) {
+    return res.status(400).json({
+      success: false,
+      message: "Minimum 5 images required",
+    });
+  }
+
+  // 🔥 step completion validation
+  if (!farmhouse.isReadyForReview()) {
+    return res.status(400).json({
+      success: false,
+      message: "Please complete all required steps before submitting",
+      completedSteps: farmhouse.onboardingProgress.completedSteps,
+    });
+  }
+
+  // ✅ submit
+  const submitted = farmhouse.submitForReview();
+
+  if (!submitted) {
+    return res.status(400).json({
+      success: false,
+      message: "Unable to submit property",
+    });
+  }
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Property submitted for review successfully",
+    data: farmhouse,
+  });
+};
+
+const updateFarmhouse = async (req, res) => {
+  try {
+    const farmhouse = await Farmhouse.findOne({
+      _id: req.params.id,
+      ownerId: req.user._id,
+      isDeleted: false,
+    });
+
+    if (!farmhouse) {
+      return res.status(404).json({ success: false, error: "Not found" });
+    }
+
+    const allowedUpdates = [
+      "propertyType", // ✅ added
+      "basics",
+      "location",
+      "amenities",
+      "specialFeatures",
+      "images",
+      "pricing",
+      "rules",
+      "isActive",
+      "blockedDates",
+    ];
+
+    allowedUpdates.forEach((field) => {
+      if (req.body[field] !== undefined) {
+        farmhouse[field] = req.body[field];
+      }
+    });
+
+    await farmhouse.save();
+
+    res.json({
+      success: true,
+      message: "Updated successfully",
+      data: farmhouse,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
-  farmhouseStep1,
-  farmhouseStep2,
-  createFarmhouse,
   updateFarmhouse,
   setPrimaryFarmhouseImage,
   addFarmhouseImages,
   removeFarmhouseImages,
   deleteFarmhouse,
   getMyFarmhouses,
+
+  // ---- new --//
+  createDraft,
+  updateStep,
+  submitForReview,
+  uploadImages,
 };

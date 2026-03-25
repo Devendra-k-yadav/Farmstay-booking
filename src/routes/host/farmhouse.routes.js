@@ -5,16 +5,16 @@ const router = express.Router();
 const validator = require("../../middlewares/validator");
 const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");
+const validateStep = require("../../middlewares/validateStep");
 const validateMongoIds = require("../../middlewares/validateMongoIds");
 const farmhouseController = require("../../controllers/host/farmhouse.controller");
 const fileFilter = require("../../middlewares/fileFilter");
 const { sizeToBytes } = require("../../utils/sizeUtils");
 const {
-  validateFarmhouseStep1,
-  validateFarmhouseStep2,
-  validateFarmhouseCreate,
   validateFarmhouseUpdate,
   validateFarmhouseImageId,
+  stepPropertyDetailsSchema,
+  updateFarmhouseSchema,
 } = require("../../validations/farmhouse.validation");
 
 const storage = multer.memoryStorage();
@@ -25,14 +25,30 @@ const upload = multer({
   limits: { fileSize: sizeToBytes(10, "MB"), files: 20 },
 });
 
-router.route("/step1")
-  .post([authenticateUser, validator(validateFarmhouseStep1)], farmhouseController.farmhouseStep1);
+// Create draft (property_details)
+router.post("/", authenticateUser, validator(stepPropertyDetailsSchema), farmhouseController.createDraft);
+router.patch("/:id/step/:stepName", authenticateUser, validateMongoId(), validateStep, farmhouseController.updateStep);
+router.patch(
+  "/:id/images",
+  authenticateUser,
+  validateMongoId(),
+  upload.fields([
+    { name: "images", maxCount: 20 },
+  ]),
+  farmhouseController.uploadImages,
+);
+router.post("/:id/submit", authenticateUser, validateMongoId(), farmhouseController.submitForReview);
 
-router.route("/:id/step2")
-  .patch([authenticateUser, validateMongoId(), upload.array("images"), validator(validateFarmhouseStep2)], farmhouseController.farmhouseStep2);
+// ==================== UPDATE ====================
+router.patch(
+"/:id",
+  authenticateUser,
+  validateMongoId(),
+  validator(updateFarmhouseSchema),
+  farmhouseController.updateFarmhouse
+);
 
 router.route("/:id/images")
-  .post([authenticateUser, validateMongoId(), upload.array("images")], farmhouseController.addFarmhouseImages)
   .delete([authenticateUser, validateMongoId(), validateMongoIds("imageIds")], farmhouseController.removeFarmhouseImages);
 
 router.route("/:id/images/primary")
@@ -45,7 +61,5 @@ router.route("/:id")
   .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseUpdate)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
 
-router.route("/")
-  .post([authenticateUser, upload.array("images"), validator(validateFarmhouseCreate)], farmhouseController.createFarmhouse);
 
 module.exports = router;
