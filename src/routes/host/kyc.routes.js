@@ -23,6 +23,8 @@ const upload = multer({
 const kycUpload = upload.fields([
   { name: "frontImage", maxCount: 1 },
   { name: "backImage", maxCount: 1 },
+  { name: "panImage", maxCount: 1 },   // ✅ ADD THIS
+  { name: "selfie", maxCount: 1 },     // ✅ ADD THIS
 ]);
 
 router

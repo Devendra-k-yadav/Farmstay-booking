@@ -27,7 +27,6 @@ const extractDocumentNumber = (zoopResponse) => {
 /*
 GET MY KYC STATUS
 */
-
 const getMyKycStatus = async (req, res) => {
   try {
     const { id: userId } = req.user;
@@ -56,6 +55,8 @@ const getMyKycStatus = async (req, res) => {
         documentNumber: kyc.documentNumber,
         frontImageUrl: kyc.frontImageUrl,
         backImageUrl: kyc.backImageUrl,
+        panImageUrl: kyc.panImageUrl,
+        selfieUrl: kyc.selfieUrl,
         rejectionReason: kyc.rejectionReason || null,
       },
     });
@@ -72,7 +73,6 @@ const getMyKycStatus = async (req, res) => {
 /*
 CREATE KYC
 */
-
 const createKyc = async (req, res) => {
   try {
     const { id: userId } = req.user;
@@ -86,13 +86,47 @@ const createKyc = async (req, res) => {
       });
     }
 
-    const { documentType, documentNumber } = req.body;
-    const { frontImage, backImage } = req.files || {};
+    const {
+      documentType,
+      documentNumber,
+      fullName,
+      dateOfBirth,
+      panNumber,
+      aadhaarNumber,
+    } = req.body;
 
-    if (!frontImage || !backImage) {
+    const { frontImage, backImage, panImage, selfie } = req.files || {};
+
+    if (!frontImage || !backImage || !panImage || !selfie) {
       return res.status(400).json({
         success: false,
-        message: "Front and back images required",
+        message: "All documents (front, back, pan, selfie) are required",
+      });
+    }
+
+    // FILE VALIDATION
+    const allowedTypes = ["image/jpeg", "image/png", "application/pdf"];
+
+    const validateFile = (file) =>
+      allowedTypes.includes(file.mimetype) &&
+      file.size <= 5 * 1024 * 1024;
+
+    if (
+      !validateFile(frontImage[0]) ||
+      !validateFile(backImage[0]) ||
+      !validateFile(panImage[0])
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid file type or size exceeded (5MB)",
+      });
+    }
+
+    // SELFIE CHECK (basic liveness placeholder)
+    if (!selfie[0].mimetype.startsWith("image/")) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid selfie format",
       });
     }
 
@@ -106,59 +140,68 @@ const createKyc = async (req, res) => {
     }
 
     /*
-    ====================================
-    1️⃣ UPLOAD IMAGES TO S3
-    ====================================
+    ======================
+    S3 UPLOAD
+    ======================
     */
 
     const s3 = createS3Client();
 
     const frontKey = `kyc/${userId}/front-${randomString()}-${frontImage[0].originalname}`;
     const backKey = `kyc/${userId}/back-${randomString()}-${backImage[0].originalname}`;
+    const panKey = `kyc/${userId}/pan-${randomString()}-${panImage[0].originalname}`;
+    const selfieKey = `kyc/${userId}/selfie-${randomString()}-${selfie[0].originalname}`;
 
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: frontKey,
-        Body: frontImage[0].buffer,
-        ContentType: frontImage[0].mimetype,
-        ACL: "public-read",
-      })
-    );
+    const uploadToS3 = async (key, file) => {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: process.env.AWS_BUCKET_NAME,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          ACL: "public-read",
+        })
+      );
+    };
 
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: backKey,
-        Body: backImage[0].buffer,
-        ContentType: backImage[0].mimetype,
-        ACL: "public-read",
-      })
-    );
+    await uploadToS3(frontKey, frontImage[0]);
+    await uploadToS3(backKey, backImage[0]);
+    await uploadToS3(panKey, panImage[0]);
+    await uploadToS3(selfieKey, selfie[0]);
 
-    const frontImageUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${frontKey}`;
-    const backImageUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${backKey}`;
+    const baseUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com`;
+
+    const frontImageUrl = `${baseUrl}/${frontKey}`;
+    const backImageUrl = `${baseUrl}/${backKey}`;
+    const panImageUrl = `${baseUrl}/${panKey}`;
+    const selfieUrl = `${baseUrl}/${selfieKey}`;
 
     /*
-    ====================================
-    2️⃣ SAVE KYC IN DB (PENDING)
-    ====================================
+    ======================
+    SAVE DB
+    ======================
     */
 
     const kyc = await KYC.create({
       userId,
       documentType,
       documentNumber,
+      fullName,
+      dateOfBirth,
+      panNumber,
+      aadhaarNumber,
       frontImageUrl,
       backImageUrl,
+      panImageUrl,
+      selfieUrl,
       status: "pending",
       verificationProvider: "zoop",
     });
 
     /*
-    ====================================
-    3️⃣ CALL ZOOP OCR
-    ====================================
+    ======================
+    ZOOP VERIFY
+    ======================
     */
 
     const zoopResponse = await verifyKycWithZoop({
@@ -167,16 +210,11 @@ const createKyc = async (req, res) => {
       documentType,
     });
 
-    /*
-    ====================================
-    4️⃣ UPDATE STATUS BASED ON ZOOP
-    ====================================
-    */
-
     let status = "rejected";
     let rejectionReason = null;
 
     if (zoopResponse?.success) {
+      console.log("Zoop Response:", zoopResponse);
       const extractedNumber = extractDocumentNumber(zoopResponse);
 
       if (
@@ -185,13 +223,12 @@ const createKyc = async (req, res) => {
       ) {
         status = "review_required";
       } else {
-        status = "rejected";
         rejectionReason = "Document number mismatch";
       }
     } else {
-  status = "review_required";
-  rejectionReason = "Zoop verification failed - manual review required";
-}
+      status = "review_required";
+      rejectionReason = "Zoop verification failed - manual review required";
+    }
 
     kyc.status = status;
     kyc.rejectionReason = rejectionReason;
@@ -207,10 +244,7 @@ const createKyc = async (req, res) => {
     res.status(201).json({
       success: true,
       message: "KYC submitted successfully",
-      data: {
-        status,
-        kyc,
-      },
+      data: { status, kyc },
     });
   } catch (error) {
     console.error("Create KYC Error:", error);
@@ -228,13 +262,22 @@ UPDATE KYC
 const updateKyc = async (req, res) => {
   try {
     const { id: userId } = req.user;
-    const { documentType, documentNumber } = req.body;
-    const { frontImage, backImage } = req.files || {};
 
-    if (!frontImage || !backImage) {
+    const {
+      documentType,
+      documentNumber,
+      fullName,
+      dateOfBirth,
+      panNumber,
+      aadhaarNumber,
+    } = req.body;
+
+    const { frontImage, backImage, panImage, selfie } = req.files || {};
+
+    if (!frontImage || !backImage || !panImage || !selfie) {
       return res.status(400).json({
         success: false,
-        message: "Front and Back images required for re-verification",
+        message: "All documents required for re-verification",
       });
     }
 
@@ -251,31 +294,31 @@ const updateKyc = async (req, res) => {
 
     /*
     ================================
-    DELETE OLD FILES
+    DELETE OLD FILES (SAFE DELETE)
     ================================
     */
 
-    if (kyc.frontImageUrl) {
-      const oldFrontKey = kyc.frontImageUrl.split(".amazonaws.com/")[1];
+    const deleteFromS3 = async (url) => {
+      try {
+        if (!url) return;
 
-      await s3.send(
-        new DeleteObjectCommand({
-          Bucket: process.env.AWS_BUCKET_NAME,
-          Key: oldFrontKey,
-        })
-      );
-    }
+        const key = url.split(".amazonaws.com/")[1];
 
-    if (kyc.backImageUrl) {
-      const oldBackKey = kyc.backImageUrl.split(".amazonaws.com/")[1];
+        await s3.send(
+          new DeleteObjectCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: key,
+          })
+        );
+      } catch (err) {
+        console.error("S3 Delete Error:", err.message);
+      }
+    };
 
-      await s3.send(
-        new DeleteObjectCommand({
-          Bucket: process.env.AWS_BUCKET_NAME,
-          Key: oldBackKey,
-        })
-      );
-    }
+    await deleteFromS3(kyc.frontImageUrl);
+    await deleteFromS3(kyc.backImageUrl);
+    await deleteFromS3(kyc.panImageUrl);
+    await deleteFromS3(kyc.selfieUrl);
 
     /*
     ================================
@@ -283,44 +326,47 @@ const updateKyc = async (req, res) => {
     ================================
     */
 
+    const uploadToS3 = async (key, file) => {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: process.env.AWS_BUCKET_NAME,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+          ACL: "public-read",
+        })
+      );
+    };
+
     const frontKey = `kyc/${userId}/front-${randomString()}-${frontImage[0].originalname}`;
     const backKey = `kyc/${userId}/back-${randomString()}-${backImage[0].originalname}`;
+    const panKey = `kyc/${userId}/pan-${randomString()}-${panImage[0].originalname}`;
+    const selfieKey = `kyc/${userId}/selfie-${randomString()}-${selfie[0].originalname}`;
 
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: frontKey,
-        Body: frontImage[0].buffer,
-        ContentType: frontImage[0].mimetype,
-        ACL: "public-read",
-      })
-    );
+    await uploadToS3(frontKey, frontImage[0]);
+    await uploadToS3(backKey, backImage[0]);
+    await uploadToS3(panKey, panImage[0]);
+    await uploadToS3(selfieKey, selfie[0]);
 
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: backKey,
-        Body: backImage[0].buffer,
-        ContentType: backImage[0].mimetype,
-        ACL: "public-read",
-      })
-    );
-
-    const frontImageUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${frontKey}`;
-    const backImageUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${backKey}`;
+    const baseUrl = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com`;
 
     /*
     ================================
-    SAVE UPDATED FILES IN DB
-    STATUS = PENDING
+    UPDATE DB
     ================================
     */
 
-    kyc.frontImageUrl = frontImageUrl;
-    kyc.backImageUrl = backImageUrl;
+    kyc.frontImageUrl = `${baseUrl}/${frontKey}`;
+    kyc.backImageUrl = `${baseUrl}/${backKey}`;
+    kyc.panImageUrl = `${baseUrl}/${panKey}`;
+    kyc.selfieUrl = `${baseUrl}/${selfieKey}`;
 
     if (documentType) kyc.documentType = documentType;
     if (documentNumber) kyc.documentNumber = documentNumber;
+    if (fullName) kyc.fullName = fullName;
+    if (dateOfBirth) kyc.dateOfBirth = dateOfBirth;
+    if (panNumber) kyc.panNumber = panNumber;
+    if (aadhaarNumber) kyc.aadhaarNumber = aadhaarNumber;
 
     kyc.status = "pending";
     kyc.rejectionReason = null;
@@ -329,22 +375,13 @@ const updateKyc = async (req, res) => {
 
     /*
     ================================
-    BASE64 CONVERSION
-    ================================
-    */
-
-    const frontBase64 = bufferToBase64(frontImage[0].buffer);
-    const backBase64 = bufferToBase64(backImage[0].buffer);
-
-    /*
-    ================================
-    ZOOP OCR VERIFICATION
+    ZOOP VERIFICATION
     ================================
     */
 
     const zoopResponse = await verifyKycWithZoop({
-      frontBase64,
-      backBase64,
+      frontBase64: bufferToBase64(frontImage[0].buffer),
+      backBase64: bufferToBase64(backImage[0].buffer),
       documentType: kyc.documentType,
     });
 
@@ -361,17 +398,16 @@ const updateKyc = async (req, res) => {
       ) {
         status = "review_required";
       } else {
-        status = "rejected";
         rejectionReason = "Document number mismatch";
       }
     } else {
-  status = "review_required";
-  rejectionReason = "Zoop verification failed - manual review required";
-}
+      status = "review_required";
+      rejectionReason = "Zoop verification failed";
+    }
 
     /*
     ================================
-    UPDATE FINAL STATUS
+    FINAL UPDATE
     ================================
     */
 
@@ -389,10 +425,7 @@ const updateKyc = async (req, res) => {
     res.json({
       success: true,
       message: "KYC updated successfully",
-      data: {
-        status,
-        kyc,
-      },
+      data: { status, kyc },
     });
   } catch (error) {
     console.error("Update KYC Error:", error);

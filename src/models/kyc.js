@@ -9,6 +9,40 @@ const userKycSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
+
+    fullName: {
+  type: String,
+  required: true,
+  trim: true,
+},
+
+dateOfBirth: {
+  type: Date,
+  required: true,
+},
+
+panNumber: {
+  type: String,
+  required: true,
+  uppercase: true,
+  trim: true,
+},
+
+aadhaarNumber: {
+  type: String,
+  required: true,
+  trim: true,
+},
+
+panImageUrl: {
+  type: String,
+  required: true,
+},
+
+selfieUrl: {
+  type: String,
+  required: true,
+},
  
     documentType: {
       type: String,
