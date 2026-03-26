@@ -100,31 +100,28 @@ const farmhouseSchema = new mongoose.Schema(
     propertyType: {
       type: String,
       enum: PROPERTY_TYPES,
-      required: true,
     },
 
     basics: {
       title: {
         type: String,
-        required: true,
         trim: true,
         minlength: 10,
         maxlength: 100,
       },
       description: {
         type: String,
-        required: true,
         trim: true,
         minlength: 10,
         maxlength: 2000,
       },
-      bedrooms: { type: Number, required: true, min: 0, max: 50 },
-      beds: { type: Number, required: true, min: 1, max: 100 },
-      bathrooms: { type: Number, required: true, min: 1, max: 20 },
-      maxGuests: { type: Number, required: true, min: 1, max: 100 },
+      bedrooms: { type: Number, min: 0, max: 50 },
+      beds: { type: Number, min: 1, max: 100 },
+      bathrooms: { type: Number, min: 1, max: 20 },
+      maxGuests: { type: Number, min: 1, max: 100 },
       propertySize: {
         value: { type: Number, min: 100, max: 1000000 },
-        unit: { type: String, enum: ["sqft", "sqm", "acres"], default: "sqft" },
+        unit: { type: String, enum: ["sqft", "sqm", "acres"] },
       },
     },
 

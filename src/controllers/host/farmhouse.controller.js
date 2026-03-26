@@ -11,20 +11,16 @@ const getMyFarmhouses = async (req, res) => {
 };
 
 const createDraft = async (req, res) => {
-  const { propertyType, basics } = req.body;
   const { id: userId } = req.user;
 
   const farmhouse = new Farmhouse({
     ownerId: userId,
-    propertyType,
-    basics,
+    status: "draft",
     onboardingProgress: {
       currentStep: "property_details",
       completedSteps: [],
     },
   });
-
-  farmhouse.completeStep("property_details");
 
   await farmhouse.save();
 
@@ -33,7 +29,6 @@ const createDraft = async (req, res) => {
     message: "Draft created successfully",
     data: farmhouse,
     nextStep: farmhouse.onboardingProgress.currentStep,
-    completionPercentage: farmhouse.completionPercentage,
   });
 };
 

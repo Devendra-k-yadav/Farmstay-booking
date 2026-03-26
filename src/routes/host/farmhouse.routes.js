@@ -10,11 +10,7 @@ const validateMongoIds = require("../../middlewares/validateMongoIds");
 const farmhouseController = require("../../controllers/host/farmhouse.controller");
 const fileFilter = require("../../middlewares/fileFilter");
 const { sizeToBytes } = require("../../utils/sizeUtils");
-const {
-  validateFarmhouseImageId,
-  stepPropertyDetailsSchema,
-  updateFarmhouseSchema,
-} = require("../../validations/farmhouse.validation");
+const { validateFarmhouseImageId, updateFarmhouseSchema } = require("../../validations/farmhouse.validation");
 
 const storage = multer.memoryStorage();
 
@@ -25,9 +21,7 @@ const upload = multer({
 });
 
 
-router
-  .route("/")
-  .post([authenticateUser, validator(stepPropertyDetailsSchema)], farmhouseController.createDraft);
+router.route("/").post([authenticateUser], farmhouseController.createDraft);
 
 router
   .route("/:id/step/:stepName")
