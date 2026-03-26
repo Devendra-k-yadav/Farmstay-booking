@@ -57,10 +57,7 @@ const listingSchema = new mongoose.Schema(
   pincode: String,
   country: { type: String, default: "India" },
 
-  // 📌 Map coordinates (IMPORTANT)
-  lat: { type: Number },
-  lng: { type: Number },
-
+ 
   // 📍 Landmark (useful in villages)
   nearbyLandmark: String,
 

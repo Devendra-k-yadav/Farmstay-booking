@@ -16,8 +16,6 @@ if (location?.lat && location?.lng) {
   const lat = parseFloat(location.lat);
   const lng = parseFloat(location.lng);
 
-  location.lat = lat;
-  location.lng = lng;
 
   location.locationPoint = {
     type: "Point",
@@ -62,9 +60,6 @@ const updateListing = async (req, res) => {
   if (location?.lat && location?.lng) {
     const lat = parseFloat(location.lat);
     const lng = parseFloat(location.lng);
-
-    location.lat = lat;
-    location.lng = lng;
 
     location.locationPoint = {
       type: "Point",

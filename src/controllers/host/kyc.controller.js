@@ -283,6 +283,24 @@ const updateKyc = async (req, res) => {
 
     const kyc = await KYC.findOne({ userId });
 
+    // ================================
+// 🔒 STATUS CHECK LOGIC
+// ================================
+
+if (kyc.status === "review_required") {
+  return res.status(400).json({
+    success: false,
+    message: "KYC is under review. You cannot update until admin takes action.",
+  });
+}
+
+if (kyc.status === "approved") {
+  return res.status(400).json({
+    success: false,
+    message: "KYC already approved. Update not allowed.",
+  });
+}
+
     if (!kyc) {
       return res.status(404).json({
         success: false,
