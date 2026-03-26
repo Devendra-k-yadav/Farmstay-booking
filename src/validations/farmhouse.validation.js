@@ -156,22 +156,12 @@ const stepRulesSchema = Joi.object({
   }).required(),
 });
 
-const updateFarmhouseSchema = Joi.object({
-  propertyType: Joi.string().valid(...PROPERTY_TYPES),
-  basics: basicsSchema,
-  location: locationSchema,
-  amenities: Joi.array().items(Joi.string().valid(...AMENITIES)),
-  pricing: stepPricingSchema.extract("pricing").optional(),
-  rules: stepRulesSchema.extract("rules").optional(),
-}).min(1);
-
 module.exports = {
   stepPropertyDetailsSchema,
   stepLocationSchema,
   stepAmenitiesSchema,
   stepPricingSchema,
   stepRulesSchema,
-  updateFarmhouseSchema,
   validateFarmhouseId,
   validateFarmhouseImageId,
   validateFarmhouseStatusUpdate,

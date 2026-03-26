@@ -353,102 +353,6 @@ const submitForReview = async (req, res, next) => {
   });
 };
 
-const updateFarmhouse = async (req, res) => {
-  const { id } = req.params;
-  const { id: userId } = req.user;
-
-  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
-
-  if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Property not found" });
-  }
-
-  if (farmhouse.status === "pending_review") {
-    return res.status(400).json({
-      success: false,
-      message: "Cannot update property while under review",
-    });
-  }
-
-  if (farmhouse.status === "published") {
-    const ALLOWED_AFTER_PUBLISH = ["pricing", "rules", "amenities"];
-
-    const invalidKeys = Object.keys(req.body).filter((key) => !ALLOWED_AFTER_PUBLISH.includes(key));
-
-    if (invalidKeys.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot update fields after publish: ${invalidKeys.join(", ")}`,
-      });
-    }
-  }
-
-  if (req.body.propertyType) {
-    farmhouse.propertyType = req.body.propertyType;
-  }
-
-  if (req.body.basics) {
-    farmhouse.basics = {
-      ...farmhouse.basics,
-      ...req.body.basics,
-    };
-  }
-
-  if (req.body.location) {
-    farmhouse.location = {
-      ...farmhouse.location,
-      ...req.body.location,
-    };
-  }
-
-  if (req.body.amenities) {
-    farmhouse.amenities = req.body.amenities;
-  }
-
-  if (req.body.pricing) {
-    farmhouse.pricing = {
-      ...farmhouse.pricing,
-      ...req.body.pricing,
-    };
-  }
-
-  if (req.body.rules) {
-    farmhouse.rules = {
-      ...farmhouse.rules,
-      ...req.body.rules,
-    };
-  }
-
-  const stepMap = {
-    propertyType: "property_details",
-    basics: "property_details",
-    location: "location",
-    amenities: "amenities",
-    pricing: "pricing",
-    rules: "rules",
-  };
-
-  Object.keys(req.body).forEach((key) => {
-    if (stepMap[key]) {
-      farmhouse.completeStep(stepMap[key]);
-    }
-  });
-
-  if (farmhouse.status === "rejected") {
-    farmhouse.status = "draft";
-  }
-
-  await farmhouse.save();
-
-  res.json({
-    success: true,
-    message: "Farmhouse updated successfully",
-    data: farmhouse,
-    nextStep: farmhouse.onboardingProgress.currentStep,
-    isReadyForReview: farmhouse.isReadyForReview(),
-  });
-};
-
 const deleteFarmhouse = async (req, res) => {
   const { id: farmhouseId } = req.params;
   const { id: userId } = req.user;
@@ -489,7 +393,6 @@ module.exports = {
   updateStep,
   submitForReview,
   addFarmhouseImages,
-  updateFarmhouse,
   setPrimaryFarmhouseImage,
   removeFarmhouseImages,
   deleteFarmhouse,

@@ -10,7 +10,7 @@ const validateMongoIds = require("../../middlewares/validateMongoIds");
 const farmhouseController = require("../../controllers/host/farmhouse.controller");
 const fileFilter = require("../../middlewares/fileFilter");
 const { sizeToBytes } = require("../../utils/sizeUtils");
-const { validateFarmhouseImageId, updateFarmhouseSchema } = require("../../validations/farmhouse.validation");
+const { validateFarmhouseImageId } = require("../../validations/farmhouse.validation");
 
 const storage = multer.memoryStorage();
 
@@ -41,7 +41,6 @@ router
   .post([authenticateUser, validateMongoId()], farmhouseController.submitForReview);
 
 router.route("/:id")
-  .patch([authenticateUser, validateMongoId(), validator(updateFarmhouseSchema)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
 
 router.route("/mine").get([authenticateUser], farmhouseController.getMyFarmhouses)
