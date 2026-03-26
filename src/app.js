@@ -50,31 +50,31 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // API Routes
-app.use("/api/otp", otpRoute);
-app.use("/api/users", userRoute);
-app.use("/api/auth", authRoute);
-app.use("/api/wishlist", wishlistRoute);
-app.use("/api/farmhouses", farmhouseRoute);
-app.use("/api/bookings", farmhouseBookingRoute);
+app.use("/api/v1/otp", otpRoute);
+app.use("/api/v1/users", userRoute);
+app.use("/api/v1/auth", authRoute);
+app.use("/api/v1/wishlist", wishlistRoute);
+app.use("/api/v1/farmhouses", farmhouseRoute);
+app.use("/api/v1/bookings", farmhouseBookingRoute);
 
 
 // host API's
-app.use("/api/host/kyc", hostKycRoute);
-app.use("/api/host/payout", hostPayoutRoute);
-app.use("/api/host/farmhouse", hostFarmhouseRoute);
-app.use("/api/host/sub-hosts", hostSubUserRoute);
-app.use("/api/host/permissions", hostPermissionMasterRoute);
-app.use("/api/host/bookings", farmhouseHostBookingRoute);
+app.use("/api/v1/host/kyc", hostKycRoute);
+app.use("/api/v1/host/payout", hostPayoutRoute);
+app.use("/api/v1/host/farmhouse", hostFarmhouseRoute);
+app.use("/api/v1/host/sub-hosts", hostSubUserRoute);
+app.use("/api/v1/host/permissions", hostPermissionMasterRoute);
+app.use("/api/v1/host/bookings", farmhouseHostBookingRoute);
 
 
 // admin API's
-app.use("/api/admin/users", adminUserRoute);
-app.use("/api/admin/kyc", adminUserKycRoute);
-app.use("/api/admin/payout", adminPayoutRoute);
-app.use("/api/admin/farmhouse", adminFarmhouseRoute);
-app.use("/api/admin/sub-admins", adminSubUserRoute);
-app.use("/api/admin/permissions", adminPermissionMasterRoute);
-app.use("/api/admin/bookings", farmhouseAdminBookingRoute);
+app.use("/api/v1/admin/users", adminUserRoute);
+app.use("/api/v1/admin/kyc", adminUserKycRoute);
+app.use("/api/v1/admin/payout", adminPayoutRoute);
+app.use("/api/v1/admin/farmhouse", adminFarmhouseRoute);
+app.use("/api/v1/admin/sub-admins", adminSubUserRoute);
+app.use("/api/v1/admin/permissions", adminPermissionMasterRoute);
+app.use("/api/v1/admin/bookings", farmhouseAdminBookingRoute);
 
 // Global error handler
 app.use(errorHandler);

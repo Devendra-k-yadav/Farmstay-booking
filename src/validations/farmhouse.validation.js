@@ -1,27 +1,6 @@
 const Joi = require("joi");
 
-
-const validateFarmhouseUpdate = (data) => {
-  const schema = Joi.object({
-    name: Joi.string().trim().min(3).max(100).optional(),
-    location: locationSchema.optional(),
-    pricePerNight: Joi.number().min(0).optional(),
-    capacity: Joi.number().min(1).max(30).optional(),
-    bedrooms: Joi.number().min(0).max(20).optional(),
-    beds: Joi.number().min(0).max(50).optional(),
-    bathrooms: Joi.number().min(0).max(20).optional(),
-
-    amenities: Joi.array()
-      .items(Joi.string().valid(...allowedAmenities))
-      .optional(),
-    description: Joi.string().trim().max(2000).optional(),
-    images: Joi.array().items(Joi.string()).optional(),
-  }).min(1); // Must update at least one field
-
-  return schema.validate(data);
-};
-
-const validateFarmhouseImageId = (data) => {
+const validateFarmhouseImageId = (data = {}) => {
   const schema = Joi.object({
     imageId: Joi.objectId().required().messages({
       "any.required": "imageId is required",
@@ -34,7 +13,7 @@ const validateFarmhouseImageId = (data) => {
 
 const validateFarmhouseStatusUpdate = (data) => {
   const schema = Joi.object({
-    status: Joi.string().valid("pending", "approved", "rejected").required(),
+    status: Joi.string().valid("published", "rejected", "unlisted").required(),
     rejectionReason: Joi.string().trim().allow(null, "").when("status", {
       is: "rejected",
       then: Joi.required(),
@@ -56,9 +35,6 @@ const validateFarmhouseId = (data) => {
   return schema.validate(data);
 };
 
-// ------------- new ----------------//
-// ==================== CUSTOM VALIDATORS ====================
-
 const timeValidator = Joi.string()
   .regex(/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/)
   .message("Time must be in HH:MM format (24-hour)");
@@ -67,40 +43,47 @@ const coordinatesValidator = Joi.array()
   .items(Joi.number())
   .length(2);
 
-// ==================== ENUMS ====================
-
 const PROPERTY_TYPES = [
-  "farmhouse","cottage","villa","treehouse",
-  "glamping","cabin","heritage","riverside"
+  "farmhouse",
+  "cottage",
+  "villa",
+  "treehouse",
+  "glamping",
+  "cabin",
+  "heritage",
+  "riverside",
 ];
 
 const AMENITIES = [
-  "wifi","kitchen","air_conditioning","heating","tv","washer","dryer",
-  "free_parking","pool","hot_tub","gym","workspace","pet_friendly",
-  "smoking_allowed","fireplace","bbq_grill","outdoor_seating","garden",
-  "balcony","security_cameras","first_aid_kit","fire_extinguisher"
-];
-
-const SPECIAL_FEATURES = [
-  "organic_farm","animal_interaction","horse_riding","trekking",
-  "fishing","bird_watching","campfire","stargazing",
-  "yoga_space","meditation_area","cooking_classes","farm_to_table_meals"
+  "wifi",
+  "kitchen",
+  "air_conditioning",
+  "heating",
+  "tv",
+  "washer",
+  "dryer",
+  "free_parking",
+  "pool",
+  "hot_tub",
+  "gym",
+  "workspace",
+  "pet_friendly",
+  "smoking_allowed",
+  "fireplace",
+  "bbq_grill",
+  "outdoor_seating",
+  "garden",
+  "balcony",
+  "security_cameras",
+  "first_aid_kit",
+  "fire_extinguisher",
 ];
 
 const CANCELLATION_POLICIES = [
-  "flexible","moderate","strict","super_strict"
-];
-
-const STATUS = ["draft","pending_review","published","rejected","unlisted"];
-
-const ONBOARDING_STEPS = [
-  "property_details",
-  "location",
-  "amenities",
-  "images",
-  "pricing",
-  "rules",
-  "review",
+  "flexible",
+  "moderate",
+  "strict",
+  "super_strict",
 ];
 
 // ==================== SUB SCHEMAS ====================
@@ -134,7 +117,6 @@ const locationSchema = Joi.object({
 
 // ==================== STEP VALIDATIONS ====================
 
-// ✅ MERGED STEP
 const stepPropertyDetailsSchema = Joi.object({
   propertyType: Joi.string().valid(...PROPERTY_TYPES).required(),
   basics: basicsSchema.required(),
@@ -170,57 +152,18 @@ const stepRulesSchema = Joi.object({
   rules: Joi.object({
     checkInTime: timeValidator.required(),
     checkOutTime: timeValidator.required(),
-    cancellationPolicy: Joi.string()
-      .valid(...CANCELLATION_POLICIES)
-      .required(),
+    cancellationPolicy: Joi.string().valid(...CANCELLATION_POLICIES).required(),
   }).required(),
 });
-
-// ==================== COMPLETE SCHEMA ====================
-
-const completeFarmhouseSchema = Joi.object({
-  ownerId: Joi.objectId().required(),
-
-  propertyType: Joi.string().valid(...PROPERTY_TYPES).required(),
-  basics: basicsSchema.required(),
-  location: locationSchema.required(),
-
-  amenities: Joi.array().items(Joi.string().valid(...AMENITIES)).default([]),
-  specialFeatures: Joi.array()
-    .items(Joi.string().valid(...SPECIAL_FEATURES))
-    .default([]),
-
-  // images: Joi.array().items(imageSchema).max(30),
-
-  pricing: stepPricingSchema.extract("pricing"),
-  rules: stepRulesSchema.extract("rules"),
-
-  status: Joi.string().valid(...STATUS).default("draft"),
-
-  onboardingProgress: Joi.object({
-    currentStep: Joi.string()
-      .valid(...ONBOARDING_STEPS)
-      .default("property_details"),
-    completedSteps: Joi.array()
-      .items(Joi.string().valid(...ONBOARDING_STEPS))
-      .default([]),
-  }),
-});
-
-// ==================== UPDATE SCHEMA ====================
 
 const updateFarmhouseSchema = Joi.object({
   propertyType: Joi.string().valid(...PROPERTY_TYPES),
   basics: basicsSchema,
   location: locationSchema,
   amenities: Joi.array().items(Joi.string().valid(...AMENITIES)),
-  specialFeatures: Joi.array().items(Joi.string().valid(...SPECIAL_FEATURES)),
-  // images: Joi.array().items(imageSchema).max(30),
-  pricing: stepPricingSchema.extract("pricing"),
-  rules: stepRulesSchema.extract("rules"),
+  pricing: stepPricingSchema.extract("pricing").optional(),
+  rules: stepRulesSchema.extract("rules").optional(),
 }).min(1);
-
-// ==================== EXPORT ====================
 
 module.exports = {
   stepPropertyDetailsSchema,
@@ -228,12 +171,8 @@ module.exports = {
   stepAmenitiesSchema,
   stepPricingSchema,
   stepRulesSchema,
-  completeFarmhouseSchema,
   updateFarmhouseSchema,
-
-  //------------ old ----------------//
   validateFarmhouseId,
-  validateFarmhouseUpdate,
   validateFarmhouseImageId,
   validateFarmhouseStatusUpdate,
 };

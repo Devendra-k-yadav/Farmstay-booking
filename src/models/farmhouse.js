@@ -1,7 +1,5 @@
 const mongoose = require("mongoose");
 
-// ==================== SUB-SCHEMAS ====================
-
 const imageSchema = new mongoose.Schema({
   url: {
     type: String,
@@ -91,7 +89,6 @@ const CANCELLATION_POLICIES = [
 
 const farmhouseSchema = new mongoose.Schema(
   {
-    // ==================== OWNER ====================
     ownerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -134,7 +131,7 @@ const farmhouseSchema = new mongoose.Schema(
     // ==================== STEP 2 (OPTIONAL) ====================
     location: {
       street: String,
-      village: { type: String }, // ❌ removed required
+      village: { type: String },
       district: { type: String },
       state: { type: String },
       pincode: { type: String, match: /^[0-9]{6}$/ },
@@ -149,7 +146,7 @@ const farmhouseSchema = new mongoose.Schema(
         },
         coordinates: {
           type: [Number],
-          default: [0, 0], // ✅ FIX
+          default: [0, 0],
         },
       },
     },
@@ -169,7 +166,7 @@ const farmhouseSchema = new mongoose.Schema(
 
     // ==================== STEP 5 (OPTIONAL) ====================
     pricing: {
-      basePrice: { type: Number }, // ❌ removed required
+      basePrice: { type: Number },
       weekendPrice: Number,
       cleaningFee: { type: Number, default: 0 },
       securityDeposit: { type: Number, default: 0 },
@@ -182,7 +179,7 @@ const farmhouseSchema = new mongoose.Schema(
 
     // ==================== STEP 6 (OPTIONAL) ====================
     rules: {
-      checkInTime: { type: String }, // ❌ removed required
+      checkInTime: { type: String },
       checkOutTime: { type: String },
       smokingAllowed: { type: Boolean, default: false },
       petsAllowed: { type: Boolean, default: false },
@@ -257,10 +254,7 @@ farmhouseSchema.index({
 // ==================== METHODS ====================
 
 farmhouseSchema.methods.completeStep = function (step) {
-  if (
-    ONBOARDING_STEPS.includes(step) &&
-    !this.onboardingProgress.completedSteps.includes(step)
-  ) {
+  if (ONBOARDING_STEPS.includes(step) && !this.onboardingProgress.completedSteps.includes(step)) {
     this.onboardingProgress.completedSteps.push(step);
     this.onboardingProgress.lastUpdatedStep = step;
 
@@ -269,6 +263,7 @@ farmhouseSchema.methods.completeStep = function (step) {
       this.onboardingProgress.currentStep = ONBOARDING_STEPS[index + 1];
     }
   }
+
   return this;
 };
 
@@ -278,6 +273,11 @@ farmhouseSchema.methods.isReadyForReview = function () {
   );
 };
 
-// ==================== EXPORT ====================
+farmhouseSchema.methods.submitForReview = function () {
+  if (this.status !== "draft") return;
+  
+  this.status = "pending_review";
+};
+
 
 module.exports = { Farmhouse: mongoose.model("Farmhouse", farmhouseSchema) };

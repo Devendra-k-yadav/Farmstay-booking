@@ -3,125 +3,6 @@ const { Farmhouse } = require("../../models/farmhouse");
 const { randomString } = require("../../utils/stringUtils");
 const createS3Client = require("../../config/s3");
 
-
-const setPrimaryFarmhouseImage = async (req, res) => {
-  const { id: farmhouseId } = req.params;
-  const { id: userId } = req.user;
-  const { imageId } = req.body;
-
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
-
-  if (!farmhouse)
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-
-  const image = farmhouse.images.id(imageId);
-  if (!image) return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
-
-  farmhouse.images.forEach((img) => (img.isPrimary = false));
-  image.isPrimary = true;
-
-  await farmhouse.save();
-
-  res.json({
-    success: true,
-    message: "Primary image updated successfully",
-    data: farmhouse,
-  });
-};
-
-const addFarmhouseImages = async (req, res) => {
-  const { id: farmhouseId } = req.params;
-  const { id: userId } = req.user;
-  const { files } = req;
-
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
-  if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-  }
-
-  if (!files?.length) {
-    return res.status(400).json({ success: false, message: "At least one image is required" });
-  }
-
-  const s3 = createS3Client();
-  const uploadedImages = [];
-
-  await Promise.all(
-    files.map(async (file) => {
-      const key = `farmhouses/${farmhouseId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
-      const params = {
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: key,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-        ACL: "public-read",
-      };
-
-      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
-      uploadedImages.push({ url: imageUrl });
-
-      await s3.send(new PutObjectCommand(params));
-    })
-  );
-
-  farmhouse.images.push(...uploadedImages);
-  await farmhouse.save();
-
-  res.json({ success: true, message: "Images added successfully", data: farmhouse });
-};
-
-const removeFarmhouseImages = async (req, res) => {
-  const { id: userId } = req.user;
-  const { id: farmhouseId } = req.params;
-  const { imageIds } = req.body
-
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
-
-  if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-  }
-
-  const s3 = createS3Client();
-
-  const imagesToDelete = farmhouse.images.filter((img) => imageIds.includes(img._id.toString()));
-
-  if (imagesToDelete.length === 0) {
-    return res.status(404).json({ success: false, message: "No matching images found" });
-  }
-
-  await Promise.all(
-    imagesToDelete.map((img) => {
-      const key = img.url.split(".amazonaws.com/")[1];
-      return s3.send(
-        new DeleteObjectCommand({
-          Bucket: process.env.AWS_BUCKET_NAME,
-          Key: key,
-        })
-      );
-    })
-  );
-
-  farmhouse.images = farmhouse.images.filter((img) => !imageIds.includes(img._id.toString()));
-  await farmhouse.save();
-
-  res.json({ success: true, message: "Selected images deleted successfully", data: farmhouse });
-};
-
-const deleteFarmhouse = async (req, res) => {
-  const { id: farmhouseId } = req.params;
-  const { id: userId } = req.user;
-
-  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId });
-  if (!farmhouse) {
-    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
-  }
-
-  farmhouse.isDeleted = true;
-  await farmhouse.save();
-
-  res.json({ success: true, message: "Farmhouse deleted successfully" });
-};
-
 const getMyFarmhouses = async (req, res) => {
   const { id: userId } = req.user;
 
@@ -129,7 +10,6 @@ const getMyFarmhouses = async (req, res) => {
   res.json({ success: true, data: farmhouses });
 };
 
-// ==================== new ==================== //
 const createDraft = async (req, res) => {
   const { propertyType, basics } = req.body;
   const { id: userId } = req.user;
@@ -161,37 +41,40 @@ const updateStep = async (req, res) => {
   let { id, stepName } = req.params;
   let { id: userId } = req.user;
 
-  // normalize step name
   if (stepName === "property-details") {
     stepName = "property_details";
   }
 
-  const farmhouse = await Farmhouse.findOne({
-    _id: id,
-    ownerId: userId,
-    isDeleted: false,
-  });
+  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
 
   if (!farmhouse) {
-    return res.status(404).json({
+    return res.status(404).json({ success: false, message: "Property not found" });
+  }
+
+  if (farmhouse.status === "pending_review") {
+    return res.status(400).json({
       success: false,
-      message: "Property not found",
+      message: "Cannot update property while under review",
     });
   }
 
   if (farmhouse.status === "published") {
-    return res.status(400).json({
-      success: false,
-      message: "Cannot edit published property",
-    });
+    const ALLOWED_STEPS_AFTER_PUBLISH = ["pricing", "rules", "amenities"];
+
+    if (!ALLOWED_STEPS_AFTER_PUBLISH.includes(stepName)) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update '${stepName}' after property is published`,
+      });
+    }
   }
 
-  // STEP HANDLER MAP (cleaner than switch)
   const stepHandlers = {
     property_details: () => {
       if (req.body.propertyType) {
         farmhouse.propertyType = req.body.propertyType;
       }
+
       if (req.body.basics) {
         farmhouse.basics = {
           ...farmhouse.basics,
@@ -228,22 +111,21 @@ const updateStep = async (req, res) => {
   };
 
   const handler = stepHandlers[stepName];
-  console.log(handler, stepName);
 
   if (!handler) {
-    return res.status(400).json({
-      success: false,
-      message: `Invalid step: ${stepName}`,
-    });
+    return res.status(400).json({ success: false, message: `Invalid step: ${stepName}` });
   }
 
-  // execute step logic
-  handler();
+  // ==================== EXECUTE ====================
 
-  console.log(farmhouse.location);
+  handler();
 
   // mark step complete
   farmhouse.completeStep(stepName);
+
+  if (farmhouse.status === "rejected") {
+    farmhouse.status = "draft";
+  }
 
   await farmhouse.save();
 
@@ -256,51 +138,35 @@ const updateStep = async (req, res) => {
   });
 };
 
-const uploadImages = async (req, res) => {
+const addFarmhouseImages = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
-  const farmhouse = await Farmhouse.findOne({
-    _id: id,
-    ownerId: userId,
-    isDeleted: false,
-  });
+  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
 
   if (!farmhouse) {
-    return res.status(404).json({
-      success: false,
-      message: "Property not found",
-    });
+    return res.status(404).json({ success: false, message: "Property not found" });
   }
 
   if (farmhouse.status === "published") {
-    return res.status(400).json({
-      success: false,
-      message: "Cannot modify published property",
-    });
+    return res.status(400).json({ success: false, message: "Cannot modify published property" });
   }
 
-  // ✅ FIX: files from multer.fields()
   const files = req.files?.images || [];
 
   if (!files.length) {
-    return res.status(400).json({
-      success: false,
-      message: "No images uploaded",
-    });
+    return res.status(400).json({ success: false, message: "No images uploaded" });
   }
 
   const s3 = createS3Client();
 
-  // ✅ captions from body (text)
+  // captions from body (text)
   let captions = req.body.captions || [];
 
-  // handle single caption case
   if (!Array.isArray(captions)) {
     captions = [captions];
   }
 
-  // validate captions
   for (let i = 0; i < captions.length; i++) {
     if (captions[i] && captions[i].length > 100) {
       return res.status(400).json({
@@ -338,10 +204,9 @@ const uploadImages = async (req, res) => {
     }),
   );
 
-  // ✅ append images
   farmhouse.images.push(...uploadedImages);
 
-  // ✅ ensure only one primary image
+  // ensure only one primary image
   const primaryImages = farmhouse.images.filter((img) => img.isPrimary);
 
   if (primaryImages.length === 0 && farmhouse.images.length > 0) {
@@ -354,7 +219,7 @@ const uploadImages = async (req, res) => {
     });
   }
 
-  // ✅ mark step complete
+  // mark step complete
   farmhouse.completeStep("images");
 
   await farmhouse.save();
@@ -368,44 +233,112 @@ const uploadImages = async (req, res) => {
   });
 };
 
-const submitForReview = async (req, res) => {
-  const farmhouse = await Farmhouse.findOne({
-    _id: req.params.id,
-    ownerId: req.user.id,
-    isDeleted: false,
-  });
+const removeFarmhouseImages = async (req, res) => {
+  const { id: userId } = req.user;
+  const { id: farmhouseId } = req.params;
+  const { imageIds } = req.body;
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
 
   if (!farmhouse) {
-    return res.status(404).json({
-      success: false,
-      message: "Property not found",
-    });
-  }
-
-  // ❌ prevent invalid states
-  if (farmhouse.status === "published") {
-    return res.status(400).json({
-      success: false,
-      message: "Property is already published",
-    });
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
   }
 
   if (farmhouse.status === "pending_review") {
+    return res.status(400).json({ success: false, message: "Cannot modify images while under review" });
+  }
+
+  const imagesToDelete = farmhouse.images.filter((img) => imageIds.includes(img._id.toString()));
+
+  if (imagesToDelete.length === 0) {
+    return res.status(404).json({ success: false, message: "No matching images found" });
+  }
+
+  if (farmhouse.images.length - imagesToDelete.length < 1) {
+    return res.status(400).json({ success: false, message: "At least one image is required"});
+  }
+
+  const s3 = createS3Client();
+
+  await Promise.all(
+    imagesToDelete.map((img) => {
+      const key = img.url.split(".amazonaws.com/")[1];
+      return s3.send(
+        new DeleteObjectCommand({
+          Bucket: process.env.AWS_BUCKET_NAME,
+          Key: key,
+        }),
+      );
+    }),
+  );
+
+  farmhouse.images = farmhouse.images.filter((img) => !imageIds.includes(img._id.toString()));
+
+  // ensure primary exists
+  if (!farmhouse.images.some((img) => img.isPrimary)) {
+    farmhouse.images[0].isPrimary = true;
+  }
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Selected images deleted successfully",
+    data: farmhouse.images,
+  });
+};
+
+const setPrimaryFarmhouseImage = async (req, res) => {
+  const { id: farmhouseId } = req.params;
+  const { id: userId } = req.user;
+  const { imageId } = req.body;
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
+
+  if (!farmhouse)
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+
+  const image = farmhouse.images.id(imageId);
+  if (!image) return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
+
+  farmhouse.images.forEach((img) => (img.isPrimary = false));
+  image.isPrimary = true;
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Primary image updated successfully",
+    data: farmhouse,
+  });
+};
+
+const submitForReview = async (req, res, next) => {
+  const { id } = req.params;
+  const { id: userId } = req.user;
+
+  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
+
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Property not found" });
+  }
+
+  const invalidStatusMap = {
+    published: "Property is already published",
+    pending_review: "Property is already submitted for review",
+  };
+
+  if (invalidStatusMap[farmhouse.status]) {
+    return res.status(400).json({ success: false, message: invalidStatusMap[farmhouse.status] });
+  }
+
+  if (farmhouse.images.length < 1) {
     return res.status(400).json({
       success: false,
-      message: "Property is already submitted for review",
+      message: "Minimum 1 image required",
     });
   }
 
-  // 🔥 image validation
-  if (farmhouse.images.length < 5) {
-    return res.status(400).json({
-      success: false,
-      message: "Minimum 5 images required",
-    });
-  }
-
-  // 🔥 step completion validation
   if (!farmhouse.isReadyForReview()) {
     return res.status(400).json({
       success: false,
@@ -414,15 +347,7 @@ const submitForReview = async (req, res) => {
     });
   }
 
-  // ✅ submit
-  const submitted = farmhouse.submitForReview();
-
-  if (!submitted) {
-    return res.status(400).json({
-      success: false,
-      message: "Unable to submit property",
-    });
-  }
+  farmhouse.submitForReview();
 
   await farmhouse.save();
 
@@ -434,59 +359,143 @@ const submitForReview = async (req, res) => {
 };
 
 const updateFarmhouse = async (req, res) => {
-  try {
-    const farmhouse = await Farmhouse.findOne({
-      _id: req.params.id,
-      ownerId: req.user._id,
-      isDeleted: false,
-    });
+  const { id } = req.params;
+  const { id: userId } = req.user;
 
-    if (!farmhouse) {
-      return res.status(404).json({ success: false, error: "Not found" });
-    }
+  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
 
-    const allowedUpdates = [
-      "propertyType", // ✅ added
-      "basics",
-      "location",
-      "amenities",
-      "specialFeatures",
-      "images",
-      "pricing",
-      "rules",
-      "isActive",
-      "blockedDates",
-    ];
-
-    allowedUpdates.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        farmhouse[field] = req.body[field];
-      }
-    });
-
-    await farmhouse.save();
-
-    res.json({
-      success: true,
-      message: "Updated successfully",
-      data: farmhouse,
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Property not found" });
   }
+
+  if (farmhouse.status === "pending_review") {
+    return res.status(400).json({
+      success: false,
+      message: "Cannot update property while under review",
+    });
+  }
+
+  if (farmhouse.status === "published") {
+    const ALLOWED_AFTER_PUBLISH = ["pricing", "rules", "amenities"];
+
+    const invalidKeys = Object.keys(req.body).filter((key) => !ALLOWED_AFTER_PUBLISH.includes(key));
+
+    if (invalidKeys.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update fields after publish: ${invalidKeys.join(", ")}`,
+      });
+    }
+  }
+
+  if (req.body.propertyType) {
+    farmhouse.propertyType = req.body.propertyType;
+  }
+
+  if (req.body.basics) {
+    farmhouse.basics = {
+      ...farmhouse.basics,
+      ...req.body.basics,
+    };
+  }
+
+  if (req.body.location) {
+    farmhouse.location = {
+      ...farmhouse.location,
+      ...req.body.location,
+    };
+  }
+
+  if (req.body.amenities) {
+    farmhouse.amenities = req.body.amenities;
+  }
+
+  if (req.body.pricing) {
+    farmhouse.pricing = {
+      ...farmhouse.pricing,
+      ...req.body.pricing,
+    };
+  }
+
+  if (req.body.rules) {
+    farmhouse.rules = {
+      ...farmhouse.rules,
+      ...req.body.rules,
+    };
+  }
+
+  const stepMap = {
+    propertyType: "property_details",
+    basics: "property_details",
+    location: "location",
+    amenities: "amenities",
+    pricing: "pricing",
+    rules: "rules",
+  };
+
+  Object.keys(req.body).forEach((key) => {
+    if (stepMap[key]) {
+      farmhouse.completeStep(stepMap[key]);
+    }
+  });
+
+  if (farmhouse.status === "rejected") {
+    farmhouse.status = "draft";
+  }
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Farmhouse updated successfully",
+    data: farmhouse,
+    nextStep: farmhouse.onboardingProgress.currentStep,
+    isReadyForReview: farmhouse.isReadyForReview(),
+  });
 };
 
-module.exports = {
-  updateFarmhouse,
-  setPrimaryFarmhouseImage,
-  addFarmhouseImages,
-  removeFarmhouseImages,
-  deleteFarmhouse,
-  getMyFarmhouses,
+const deleteFarmhouse = async (req, res) => {
+  const { id: farmhouseId } = req.params;
+  const { id: userId } = req.user;
 
-  // ---- new --//
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
+
+  if (!farmhouse) {
+    return res.status(404).json({
+      success: false,
+      message: "Farmhouse not found or unauthorized",
+    });
+  }
+
+  const ALLOWED_DELETE_STATUSES = ["draft", "rejected", "unlisted"];
+
+  if (!ALLOWED_DELETE_STATUSES.includes(farmhouse.status)) {
+    return res.status(400).json({
+      success: false,
+      message: `Cannot delete farmhouse in '${farmhouse.status}' status`,
+    });
+  }
+
+  farmhouse.isDeleted = true;
+  farmhouse.isActive = false;
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Farmhouse deleted successfully",
+  });
+};
+
+
+module.exports = {
+  getMyFarmhouses,
   createDraft,
   updateStep,
   submitForReview,
-  uploadImages,
+  addFarmhouseImages,
+  updateFarmhouse,
+  setPrimaryFarmhouseImage,
+  removeFarmhouseImages,
+  deleteFarmhouse,
 };

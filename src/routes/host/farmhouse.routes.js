@@ -11,7 +11,6 @@ const farmhouseController = require("../../controllers/host/farmhouse.controller
 const fileFilter = require("../../middlewares/fileFilter");
 const { sizeToBytes } = require("../../utils/sizeUtils");
 const {
-  validateFarmhouseUpdate,
   validateFarmhouseImageId,
   stepPropertyDetailsSchema,
   updateFarmhouseSchema,
@@ -25,41 +24,33 @@ const upload = multer({
   limits: { fileSize: sizeToBytes(10, "MB"), files: 20 },
 });
 
-// Create draft (property_details)
-router.post("/", authenticateUser, validator(stepPropertyDetailsSchema), farmhouseController.createDraft);
-router.patch("/:id/step/:stepName", authenticateUser, validateMongoId(), validateStep, farmhouseController.updateStep);
-router.patch(
-  "/:id/images",
-  authenticateUser,
-  validateMongoId(),
-  upload.fields([
-    { name: "images", maxCount: 20 },
-  ]),
-  farmhouseController.uploadImages,
-);
-router.post("/:id/submit", authenticateUser, validateMongoId(), farmhouseController.submitForReview);
 
-// ==================== UPDATE ====================
-router.patch(
-"/:id",
-  authenticateUser,
-  validateMongoId(),
-  validator(updateFarmhouseSchema),
-  farmhouseController.updateFarmhouse
-);
+router
+  .route("/")
+  .post([authenticateUser, validator(stepPropertyDetailsSchema)], farmhouseController.createDraft);
 
-router.route("/:id/images")
+router
+  .route("/:id/step/:stepName")
+  .patch([authenticateUser, validateMongoId(), validateStep], farmhouseController.updateStep);
+
+router
+  .route("/:id/images")
+  .patch([authenticateUser, validateMongoId(), upload.fields([{ name: "images", maxCount: 20 }])], farmhouseController.addFarmhouseImages)
   .delete([authenticateUser, validateMongoId(), validateMongoIds("imageIds")], farmhouseController.removeFarmhouseImages);
 
-router.route("/:id/images/primary")
+router
+  .route("/:id/images/primary")
   .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseImageId)], farmhouseController.setPrimaryFarmhouseImage);
 
-router.route("/mine")
-  .get([authenticateUser], farmhouseController.getMyFarmhouses)
+router
+  .route("/:id/submit")
+  .post([authenticateUser, validateMongoId()], farmhouseController.submitForReview);
 
 router.route("/:id")
-  .patch([authenticateUser, validateMongoId(), validator(validateFarmhouseUpdate)], farmhouseController.updateFarmhouse)
+  .patch([authenticateUser, validateMongoId(), validator(updateFarmhouseSchema)], farmhouseController.updateFarmhouse)
   .delete([authenticateUser, validateMongoId()], farmhouseController.deleteFarmhouse);
+
+router.route("/mine").get([authenticateUser], farmhouseController.getMyFarmhouses)
 
 
 module.exports = router;
