@@ -79,6 +79,21 @@ const AMENITIES = [
   "fire_extinguisher",
 ];
 
+const IMAGE_CATEGORIES = [
+  "living_room",
+  "bedroom",
+  "bathroom",
+  "kitchen",
+  "dining_area",
+  "balcony",
+  "garden",
+  "pool",
+  "exterior",
+  "entrance",
+  "view",
+  "other",
+];
+
 const CANCELLATION_POLICIES = [
   "flexible",
   "moderate",
@@ -134,6 +149,55 @@ const stepAmenitiesSchema = Joi.object({
     .default([]),
 });
 
+const stepPhotoTourSchema = Joi.object({
+  sections: Joi.array()
+    .items(
+      Joi.object({
+        category: Joi.string().valid(...IMAGE_CATEGORIES).required(),
+        label: Joi.string().trim().min(1).max(50).required(),
+        title: Joi.string().trim().min(3).max(100).required(),
+        highlights: Joi.array().items(Joi.string().trim().max(100)).max(10).default([]),
+      }),
+    )
+    .min(1)
+    .required()
+    .custom((sections, helpers) => {
+      const seen = new Set();
+
+      for (const s of sections) {
+        const key = `${s.category}-${s.label}`;
+
+        if (seen.has(key)) {
+          return helpers.error("any.custom", { key });
+        }
+
+        seen.add(key);
+      }
+
+      return sections;
+    })
+    .messages({
+      "any.custom": "Duplicate section found: {{#key}}",
+    }),
+});
+
+const stepImagesSchema = Joi.object({
+  categories: Joi.array().items(Joi.string().valid(...IMAGE_CATEGORIES)).required(),
+  labels: Joi.array().items(Joi.string().trim().min(1).max(50)).required(),
+});
+
+const reorderImagesSchema = Joi.object({
+  updates: Joi.array()
+    .items(
+      Joi.object({
+        imageId: Joi.objectId().required(),
+        order: Joi.number().integer().min(0).required(),
+      }),
+    )
+    .min(1)
+    .required(),
+});
+
 const stepPricingSchema = Joi.object({
   pricing: Joi.object({
     basePrice: Joi.number().min(500).max(500000).required(),
@@ -160,7 +224,10 @@ module.exports = {
   stepPropertyDetailsSchema,
   stepLocationSchema,
   stepAmenitiesSchema,
+  stepPhotoTourSchema,
+  stepImagesSchema,
   stepPricingSchema,
+  reorderImagesSchema,
   stepRulesSchema,
   validateFarmhouseId,
   validateFarmhouseImageId,

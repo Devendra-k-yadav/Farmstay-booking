@@ -2,6 +2,7 @@ const {
   stepPropertyDetailsSchema,
   stepLocationSchema,
   stepAmenitiesSchema,
+  stepPhotoTourSchema,
   stepPricingSchema,
   stepRulesSchema,
 } = require("../validations/farmhouse.validation");
@@ -20,10 +21,15 @@ const validateStep = (req, res, next) => {
     step = "property_details";
   }
 
+  if (step === "photo-tour") {
+    step = "photo_tour";
+  }
+
   const stepSchemas = {
     property_details: stepPropertyDetailsSchema,
     location: stepLocationSchema,
     amenities: stepAmenitiesSchema,
+    photo_tour: stepPhotoTourSchema,
     pricing: stepPricingSchema,
     rules: stepRulesSchema,
   };

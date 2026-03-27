@@ -1,26 +1,58 @@
 const mongoose = require("mongoose");
 
+const IMAGE_CATEGORIES = [
+  "living_room",
+  "bedroom",
+  "bathroom",
+  "kitchen",
+  "dining_area",
+  "balcony",
+  "garden",
+  "pool",
+  "exterior",
+  "entrance",
+  "view",
+  "other",
+];
+
 const imageSchema = new mongoose.Schema({
-  url: {
+  url: { type: String, required: true },
+
+  category: {
     type: String,
+    enum: IMAGE_CATEGORIES,
     required: true,
-    trim: true,
-    match: [/^(https?:\/\/)[^\s$.?#].[^\s]*$/, "Invalid image URL format"],
   },
-  caption: {
-    type: String,
-    trim: true,
-    maxlength: 100,
+
+  label: {
+    type: String, // "Bedroom 1"
+    required: true,
   },
-  isPrimary: {
-    type: Boolean,
-    default: false,
-  },
-  displayOrder: {
+
+  order: {
     type: Number,
     default: 0,
   },
+
+  isCover: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+const photoTourSchema = new mongoose.Schema(
+  {
+    category: {
+      type: String,
+      enum: IMAGE_CATEGORIES,
+      required: true,
+    },
+    label: { type: String, required: true },
+    title: { type: String, required: true },
+    highlights: [String],
+  },
+  { _id: false },
+);
 
 // ==================== ENUMS ====================
 
@@ -64,6 +96,7 @@ const ONBOARDING_STEPS = [
   "property_details",
   "location",
   "amenities",
+  "photo_tour",
   "images",
   "pricing",
   "rules",
@@ -156,12 +189,18 @@ const farmhouseSchema = new mongoose.Schema(
     },
 
     // ==================== STEP 4 ====================
+    photoTour: {
+      type: [photoTourSchema],
+      default: [],
+    },
+
+    // ==================== STEP 5 ====================
     images: {
       type: [imageSchema],
       default: [],
     },
 
-    // ==================== STEP 5 (OPTIONAL) ====================
+    // ==================== STEP 6 (OPTIONAL) ====================
     pricing: {
       basePrice: { type: Number },
       weekendPrice: Number,
@@ -174,7 +213,7 @@ const farmhouseSchema = new mongoose.Schema(
       currency: { type: String, default: "INR" },
     },
 
-    // ==================== STEP 6 (OPTIONAL) ====================
+    // ==================== STEP 7 (OPTIONAL) ====================
     rules: {
       checkInTime: { type: String },
       checkOutTime: { type: String },
@@ -251,7 +290,10 @@ farmhouseSchema.index({
 // ==================== METHODS ====================
 
 farmhouseSchema.methods.completeStep = function (step) {
-  if (ONBOARDING_STEPS.includes(step) && !this.onboardingProgress.completedSteps.includes(step)) {
+  if (
+    ONBOARDING_STEPS.includes(step) &&
+    !this.onboardingProgress.completedSteps.includes(step)
+  ) {
     this.onboardingProgress.completedSteps.push(step);
     this.onboardingProgress.lastUpdatedStep = step;
 
@@ -272,9 +314,8 @@ farmhouseSchema.methods.isReadyForReview = function () {
 
 farmhouseSchema.methods.submitForReview = function () {
   if (this.status !== "draft") return;
-  
+
   this.status = "pending_review";
 };
-
 
 module.exports = { Farmhouse: mongoose.model("Farmhouse", farmhouseSchema) };

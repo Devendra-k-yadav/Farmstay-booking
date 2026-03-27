@@ -40,6 +40,10 @@ const updateStep = async (req, res) => {
     stepName = "property_details";
   }
 
+  if (stepName === "photo-tour") {
+    stepName = "photo_tour";
+  }
+
   const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
 
   if (!farmhouse) {
@@ -87,7 +91,10 @@ const updateStep = async (req, res) => {
 
     amenities: () => {
       farmhouse.amenities = req.body.amenities || [];
-      farmhouse.specialFeatures = req.body.specialFeatures || [];
+    },
+
+    photo_tour: () => {
+      farmhouse.photoTour = req.body.sections || [];
     },
 
     pricing: () => {
@@ -133,7 +140,7 @@ const updateStep = async (req, res) => {
   });
 };
 
-const addFarmhouseImages = async (req, res) => {
+const addImages = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
@@ -148,73 +155,69 @@ const addFarmhouseImages = async (req, res) => {
   }
 
   const files = req.files?.images || [];
+  const { categories = [], labels = [] } = req.body;
+
+  const categoryArr = Array.isArray(categories) ? categories : [categories];
+  const labelArr = Array.isArray(labels) ? labels : [labels];
 
   if (!files.length) {
     return res.status(400).json({ success: false, message: "No images uploaded" });
   }
 
+  if (files.length !== categoryArr.length || files.length !== labelArr.length) {
+    return res.status(400).json({ success: false, message: "Images, categories, labels count mismatch" });
+  }
+
   const s3 = createS3Client();
-
-  // captions from body (text)
-  let captions = req.body.captions || [];
-
-  if (!Array.isArray(captions)) {
-    captions = [captions];
-  }
-
-  for (let i = 0; i < captions.length; i++) {
-    if (captions[i] && captions[i].length > 100) {
-      return res.status(400).json({
-        success: false,
-        message: `Caption at index ${i} exceeds 100 characters`,
-      });
-    }
-  }
-
-  const existingImagesCount = farmhouse.images.length;
   const uploadedImages = [];
 
-  await Promise.all(
-    files.map(async (file, index) => {
-      const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
+  // sequential loop (safe)
+  for (let index = 0; index < files.length; index++) {
+    const file = files[index];
+    const category = categoryArr[index];
+    const label = labelArr[index];
 
-      const params = {
-        Bucket: process.env.AWS_BUCKET_NAME,
-        Key: imageName,
-        Body: file.buffer,
-        ContentType: file.mimetype,
-        ACL: "public-read",
-      };
+    // validate section exists in photoTour
+    const isValidSection = farmhouse.photoTour.some((s) => s.category === category && s.label === label);
 
-      await s3.send(new PutObjectCommand(params));
+    if (!isValidSection) {
+      return res.status(400).json({ success: false, message: `Invalid section: ${category} - ${label}` });
+    }
 
-      const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+    // count existing images in section
+    const count = farmhouse.images.filter((img) => img.category === category && img.label === label).length;
 
-      uploadedImages.push({
-        url: imageUrl,
-        caption: captions[index] || "",
-        isPrimary: existingImagesCount === 0 && index === 0,
-        displayOrder: existingImagesCount + index,
-      });
-    }),
-  );
+    if (count >= 5) {
+      return res.status(400).json({ success: false, message: `Max 5 images allowed for ${label}` });
+    }
 
-  farmhouse.images.push(...uploadedImages);
+    const imageName = `farmhouses/${userId}/images/${randomString()}-${file.originalname.replace(/\s+/g, "-")}`;
 
-  // ensure only one primary image
-  const primaryImages = farmhouse.images.filter((img) => img.isPrimary);
+    const params = {
+      Bucket: process.env.AWS_BUCKET_NAME,
+      Key: imageName,
+      Body: file.buffer,
+      ContentType: file.mimetype,
+      ACL: "public-read",
+    };
 
-  if (primaryImages.length === 0 && farmhouse.images.length > 0) {
-    farmhouse.images[0].isPrimary = true;
-  }
+    await s3.send(new PutObjectCommand(params));
 
-  if (primaryImages.length > 1) {
-    farmhouse.images.forEach((img, i) => {
-      img.isPrimary = i === 0;
+    const imageUrl = `https://${params.Bucket}.s3.${process.env.AWS_REGION}.amazonaws.com/${params.Key}`;
+
+    uploadedImages.push({
+      url: imageUrl,
+      category,
+      label,
+      order: count,
     });
   }
 
-  // mark step complete
+  if (!farmhouse.images.some((img) => img.isCover) && uploadedImages.length > 0) {
+    uploadedImages[0].isCover = true;
+  }
+
+  farmhouse.images.push(...uploadedImages);
   farmhouse.completeStep("images");
 
   await farmhouse.save();
@@ -228,7 +231,7 @@ const addFarmhouseImages = async (req, res) => {
   });
 };
 
-const removeFarmhouseImages = async (req, res) => {
+const removeImages = async (req, res) => {
   const { id: userId } = req.user;
   const { id: farmhouseId } = req.params;
   const { imageIds } = req.body;
@@ -239,9 +242,12 @@ const removeFarmhouseImages = async (req, res) => {
     return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
   }
 
-  if (farmhouse.status === "pending_review") {
-    return res.status(400).json({ success: false, message: "Cannot modify images while under review" });
-  }
+  // if (["pending_review", "published"].includes(farmhouse.status)) {
+  //   return res.status(400).json({
+  //     success: false,
+  //     message: "Cannot modify images at this stage",
+  //   });
+  // }
 
   const imagesToDelete = farmhouse.images.filter((img) => imageIds.includes(img._id.toString()));
 
@@ -250,14 +256,15 @@ const removeFarmhouseImages = async (req, res) => {
   }
 
   if (farmhouse.images.length - imagesToDelete.length < 1) {
-    return res.status(400).json({ success: false, message: "At least one image is required"});
+    return res.status(400).json({ success: false, message: "At least one image is required" });
   }
 
   const s3 = createS3Client();
 
-  await Promise.all(
+  await Promise.allSettled(
     imagesToDelete.map((img) => {
-      const key = img.url.split(".amazonaws.com/")[1];
+      const key = new URL(img.url).pathname.substring(1);
+
       return s3.send(
         new DeleteObjectCommand({
           Bucket: process.env.AWS_BUCKET_NAME,
@@ -269,9 +276,26 @@ const removeFarmhouseImages = async (req, res) => {
 
   farmhouse.images = farmhouse.images.filter((img) => !imageIds.includes(img._id.toString()));
 
-  // ensure primary exists
-  if (!farmhouse.images.some((img) => img.isPrimary)) {
-    farmhouse.images[0].isPrimary = true;
+  // fix order per section
+  const grouped = {};
+
+  farmhouse.images.forEach((img) => {
+    const key = `${img.category}-${img.label}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(img);
+  });
+
+  Object.values(grouped).forEach((group) => {
+    group
+      .sort((a, b) => a.order - b.order)
+      .forEach((img, index) => {
+        img.order = index;
+      });
+  });
+
+  // ensure cover exists
+  if (!farmhouse.images.some((img) => img.isCover) && farmhouse.images.length > 0) {
+    farmhouse.images[0].isCover = true;
   }
 
   await farmhouse.save();
@@ -283,27 +307,97 @@ const removeFarmhouseImages = async (req, res) => {
   });
 };
 
-const setPrimaryFarmhouseImage = async (req, res) => {
+const reorderImages = async (req, res) => {
   const { id: farmhouseId } = req.params;
   const { id: userId } = req.user;
-  const { imageId } = req.body;
+  const { updates } = req.body;
 
   const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
 
-  if (!farmhouse)
+  if (!farmhouse) {
     return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+  }
 
-  const image = farmhouse.images.id(imageId);
-  if (!image) return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
+  const updateMap = new Map(updates.map(({ imageId, order }) => [imageId, order]));
 
-  farmhouse.images.forEach((img) => (img.isPrimary = false));
-  image.isPrimary = true;
+  // group images by section
+  const grouped = {};
+
+  farmhouse.images.forEach((img) => {
+    const key = `${img.category}-${img.label}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(img);
+  });
+
+  // apply reorder per section
+  Object.values(grouped).forEach((group) => {
+    // check if updates belong to this group
+    const relevantUpdates = group.filter((img) =>
+      updateMap.has(img._id.toString()),
+    );
+
+    if (relevantUpdates.length === 0) return;
+
+    // ensure all images in section are included
+    if (relevantUpdates.length !== group.length) {
+      throw new Error("Partial reorder not allowed within a section");
+    }
+
+    // apply new order
+    group.forEach((img) => {
+      const newOrder = updateMap.get(img._id.toString());
+      if (newOrder !== undefined) {
+        img.order = newOrder;
+      }
+    });
+
+    // normalize order (0,1,2...)
+    group
+      .sort((a, b) => a.order - b.order)
+      .forEach((img, index) => {
+        img.order = index;
+      });
+  });
 
   await farmhouse.save();
 
   res.json({
     success: true,
-    message: "Primary image updated successfully",
+    message: "Image order updated successfully",
+    data: farmhouse.images,
+  });
+};
+
+const setCoverImage = async (req, res) => {
+  const { id: farmhouseId } = req.params;
+  const { id: userId } = req.user;
+  const { imageId } = req.body;
+
+  if (!imageId) {
+    return res.status(400).json({ success: false, message: "imageId is required" });
+  }
+
+  const farmhouse = await Farmhouse.findOne({ _id: farmhouseId, ownerId: userId, isDeleted: false });
+
+  if (!farmhouse) {
+    return res.status(404).json({ success: false, message: "Farmhouse not found or unauthorized" });
+  }
+
+  const image = farmhouse.images.id(imageId);
+
+  if (!image) {
+    return res.status(404).json({ success: false, message: "Image not found in this farmhouse" });
+  }
+
+  farmhouse.images.forEach((img) => {
+    img.isCover = img._id.toString() === imageId;
+  });
+
+  await farmhouse.save();
+
+  res.json({
+    success: true,
+    message: "Cover image updated successfully",
     data: farmhouse,
   });
 };
@@ -392,8 +486,9 @@ module.exports = {
   createDraft,
   updateStep,
   submitForReview,
-  addFarmhouseImages,
-  setPrimaryFarmhouseImage,
-  removeFarmhouseImages,
+  addImages,
+  setCoverImage,
+  reorderImages,
+  removeImages,
   deleteFarmhouse,
 };
