@@ -2,59 +2,67 @@ const express = require("express");
 const multer = require("multer");
 const router = express.Router();
 
-const controller = require("../../controllers/host/listing.controller");
 const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");
 
-const upload = multer({ storage: multer.memoryStorage() });
+const controller = require("../../controllers/host/listing.controller");
 
-router.post("/", authenticateUser, controller.createListing);
+const storage = multer.memoryStorage();
+const upload = multer({ storage });
 
-router.get(
-  "/mine",
-  authenticateUser,
-  controller.getMyFarmhouseListings
-);
+router
+  .route("/")
+  .post([authenticateUser], controller.createListing);
 
-router.patch("/:id",
-  authenticateUser,
-  validateMongoId(),
-  controller.updateListing
-);
+router
+  .route("/mine")
+  .get([authenticateUser], controller.getMyFarmhouseListings);
 
-router.post(
-  "/:id/photos",
-  authenticateUser,
-  validateMongoId(),
-  upload.array("photos"),
-  controller.uploadPhotos
-);
+router
+  .route("/:id")
+  .patch([authenticateUser, validateMongoId()], controller.updateListing)
+  .delete([authenticateUser, validateMongoId()], controller.deleteFarmhouseListing);
 
-router.delete(
-  "/:id/photos/:photoId",
-  authenticateUser,
-  validateMongoId(),
-  controller.deletePhoto
-);
+router
+  .route("/:id/photos")
+  .post(
+    [authenticateUser, validateMongoId(), upload.array("photos")],
+    controller.uploadPhotos
+  );
 
-router.patch(
-  "/:id/photos/:photoId/cover",
-  authenticateUser,
-  validateMongoId(),
-  controller.setCoverPhoto
-);
+router
+  .route("/:id/photos/:photoId")
+  .delete(
+    [authenticateUser, validateMongoId()],
+    controller.deletePhoto
+  );
 
-router.patch("/:id/submit",
-  authenticateUser,
-  validateMongoId(),
-  controller.submitListing
-);
+router
+  .route("/:id/photos/:photoId/cover")
+  .patch(
+    [authenticateUser, validateMongoId()],
+    controller.setCoverPhoto
+  );
 
-router.delete(
-  "/:id",
-  authenticateUser,
-  validateMongoId(),
-  controller.deleteFarmhouseListing
-);
+router
+  .route("/:id/availability")
+  .patch(
+    [authenticateUser, validateMongoId()],
+    controller.setAvailability
+  );
+
+router
+  .route("/:id/progress")
+  .get(
+    [authenticateUser, validateMongoId()],
+    controller.getListingProgress
+  );
+
+router
+  .route("/:id/submit")
+  .patch(
+    [authenticateUser, validateMongoId()],
+    controller.submitListing
+  );
 
 module.exports = router;

@@ -8,7 +8,6 @@ const photoSchema = new mongoose.Schema({
   isCover: { type: Boolean, default: false },
 });
 
-// ✅ COMMON AMENITIES ENUM (SAME AS FARMHOUSE)
 const AMENITIES = [
   "wifi",
   "kitchen",
@@ -25,6 +24,7 @@ const AMENITIES = [
   "pet_friendly",
   "smoking_allowed",
 ];
+
 const listingSchema = new mongoose.Schema(
   {
     hostId: {
@@ -33,10 +33,10 @@ const listingSchema = new mongoose.Schema(
       required: true,
     },
 
+    // ✅ REMOVE required (STEP 1 handles this)
     propertyType: {
       type: String,
       enum: ["farmhouse","cottage","villa","treehouse","glamping","cabin","heritage","riverside"],
-      required: true,
     },
 
     basics: {
@@ -49,31 +49,29 @@ const listingSchema = new mongoose.Schema(
     },
 
     location: {
-  // 📍 Address (rural friendly)
-  street: String,
-  village: { type: String, required: true },   // ⭐ important for farmhouse
-  district: { type: String, required: true },
-  state: { type: String, required: true },
-  pincode: String,
-  country: { type: String, default: "India" },
+      street: String,
 
- 
-  // 📍 Landmark (useful in villages)
-  nearbyLandmark: String,
+     
+      village: { type: String },
+      district: { type: String },
+      state: { type: String },
 
-  // 🌍 GEO JSON (for map search)
-  locationPoint: {
-    type: {
-      type: String,
-      enum: ["Point"],
-      default: "Point",
+      pincode: String,
+      country: { type: String, default: "India" },
+      nearbyLandmark: String,
+
+      locationPoint: {
+        type: {
+          type: String,
+          enum: ["Point"],
+        
+        },
+        coordinates: {
+          type: [Number],
+          index: "2dsphere",
+        },
+      },
     },
-    coordinates: {
-      type: [Number], // [lng, lat]
-      index: "2dsphere",
-    },
-  },
-},
 
     photos: [photoSchema],
 
@@ -93,6 +91,22 @@ const listingSchema = new mongoose.Schema(
       enum: AMENITIES,
       default: [],
     },
+
+    onboardingStep: {
+      type: Number,
+      default: 1,
+    },
+
+    lastDraftSavedAt: Date,
+    submittedAt: Date,
+
+    availability: [
+      {
+        date: { type: Date, required: true },
+        isAvailable: { type: Boolean, default: true },
+        priceOverride: Number,
+      },
+    ],
 
     rules: {
       checkInTime: String,
@@ -121,6 +135,7 @@ const listingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// INDEXES
 listingSchema.index({ "location.locationPoint": "2dsphere" });
 listingSchema.index({ hostId: 1, status: 1 });
 listingSchema.index({ "basics.title": "text", "basics.description": "text" });
