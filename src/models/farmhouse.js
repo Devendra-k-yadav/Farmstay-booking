@@ -48,7 +48,6 @@ const photoTourSchema = new mongoose.Schema(
       required: true,
     },
     label: { type: String, required: true },
-    title: { type: String, required: true },
     highlights: [String],
   },
   { _id: false },
@@ -255,7 +254,7 @@ const farmhouseSchema = new mongoose.Schema(
     },
 
     isDeleted: { type: Boolean, default: false },
-    isActive: { type: Boolean, default: true },
+    isActive: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

@@ -155,7 +155,6 @@ const stepPhotoTourSchema = Joi.object({
       Joi.object({
         category: Joi.string().valid(...IMAGE_CATEGORIES).required(),
         label: Joi.string().trim().min(1).max(50).required(),
-        title: Joi.string().trim().min(3).max(100).required(),
         highlights: Joi.array().items(Joi.string().trim().max(100)).max(10).default([]),
       }),
     )

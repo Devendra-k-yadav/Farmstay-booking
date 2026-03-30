@@ -44,7 +44,11 @@ const updateStep = async (req, res) => {
     stepName = "photo_tour";
   }
 
-  const farmhouse = await Farmhouse.findOne({ _id: id, ownerId: userId, isDeleted: false });
+  const farmhouse = await Farmhouse.findOne({
+    _id: id,
+    ownerId: userId,
+    isDeleted: false,
+  });
 
   if (!farmhouse) {
     return res.status(404).json({ success: false, message: "Property not found" });
@@ -93,8 +97,70 @@ const updateStep = async (req, res) => {
       farmhouse.amenities = req.body.amenities || [];
     },
 
-    photo_tour: () => {
-      farmhouse.photoTour = req.body.sections || [];
+    // UPDATED PHOTO TOUR HANDLER
+    photo_tour: async () => {
+      const newSections = req.body.sections || [];
+
+      // build valid section set
+      const validSections = new Set(
+        newSections.map((s) => `${s.category}-${s.label}`)
+      );
+
+      const imagesToKeep = [];
+      const imagesToDelete = [];
+
+      farmhouse.images.forEach((img) => {
+        const key = `${img.category}-${img.label}`;
+
+        if (validSections.has(key)) {
+          imagesToKeep.push(img);
+        } else {
+          imagesToDelete.push(img);
+        }
+      });
+
+      if (imagesToDelete.length > 0) {
+        const s3 = createS3Client();
+
+        await Promise.allSettled(
+          imagesToDelete.map((img) => {
+            const key = new URL(img.url).pathname.substring(1);
+
+            return s3.send(
+              new DeleteObjectCommand({
+                Bucket: process.env.AWS_BUCKET_NAME,
+                Key: key,
+              })
+            );
+          })
+        );
+      }
+
+      farmhouse.images = imagesToKeep;
+
+      // fix order per section
+      const grouped = {};
+
+      farmhouse.images.forEach((img) => {
+        const key = `${img.category}-${img.label}`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(img);
+      });
+
+      Object.values(grouped).forEach((group) => {
+        group
+          .sort((a, b) => a.order - b.order)
+          .forEach((img, index) => {
+            img.order = index;
+          });
+      });
+
+      // ensure cover exists
+      if (!farmhouse.images.some((img) => img.isCover) && farmhouse.images.length > 0) {
+        farmhouse.images[0].isCover = true;
+      }
+
+      farmhouse.photoTour = newSections;
     },
 
     pricing: () => {
@@ -115,14 +181,16 @@ const updateStep = async (req, res) => {
   const handler = stepHandlers[stepName];
 
   if (!handler) {
-    return res.status(400).json({ success: false, message: `Invalid step: ${stepName}` });
+    return res.status(400).json({
+      success: false,
+      message: `Invalid step: ${stepName}`,
+    });
   }
 
   // ==================== EXECUTE ====================
 
-  handler();
+  await handler();  // async support
 
-  // mark step complete
   farmhouse.completeStep(stepName);
 
   if (farmhouse.status === "rejected") {
