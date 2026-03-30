@@ -56,6 +56,7 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // API Routes
+<<<<<<< HEAD
 app.use("/api/otp", otpRoute);
 app.use("/api/users", userRoute);
 app.use("/api/auth", authRoute);
@@ -87,6 +88,33 @@ app.use("/api/admin/listings", adminListingRoute);
 
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/hosts", adminHostRoutes);
+=======
+app.use("/api/v1/otp", otpRoute);
+app.use("/api/v1/users", userRoute);
+app.use("/api/v1/auth", authRoute);
+app.use("/api/v1/wishlist", wishlistRoute);
+app.use("/api/v1/farmhouses", farmhouseRoute);
+app.use("/api/v1/bookings", farmhouseBookingRoute);
+
+
+// host API's
+app.use("/api/v1/host/kyc", hostKycRoute);
+app.use("/api/v1/host/payout", hostPayoutRoute);
+app.use("/api/v1/host/farmhouse", hostFarmhouseRoute);
+app.use("/api/v1/host/sub-hosts", hostSubUserRoute);
+app.use("/api/v1/host/permissions", hostPermissionMasterRoute);
+app.use("/api/v1/host/bookings", farmhouseHostBookingRoute);
+
+
+// admin API's
+app.use("/api/v1/admin/users", adminUserRoute);
+app.use("/api/v1/admin/kyc", adminUserKycRoute);
+app.use("/api/v1/admin/payout", adminPayoutRoute);
+app.use("/api/v1/admin/farmhouse", adminFarmhouseRoute);
+app.use("/api/v1/admin/sub-admins", adminSubUserRoute);
+app.use("/api/v1/admin/permissions", adminPermissionMasterRoute);
+app.use("/api/v1/admin/bookings", farmhouseAdminBookingRoute);
+>>>>>>> ba47a8cfa0dbbd13351917ab7ad7afb3d9326092
 
 // Global error handler
 app.use(errorHandler);
