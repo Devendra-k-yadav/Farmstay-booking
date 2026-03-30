@@ -26,7 +26,7 @@ const locationSchema = Joi.object({
   state: Joi.string().trim().min(2).max(100).optional(),
   pincode: Joi.string().trim().min(3).max(10).optional(),
   country: Joi.string().trim().optional(),
-
+  nearbyLandmark: Joi.string().trim().max(200).optional(),
   lat: Joi.number().min(-90).max(90),
   lng: Joi.number().min(-180).max(180),
 }).and("lat", "lng");

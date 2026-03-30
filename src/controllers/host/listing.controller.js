@@ -5,6 +5,25 @@ const { randomString } = require("../../utils/stringUtils");
 const { imageSize } = require("image-size");
 const { KYC } = require("../../models/kyc");
 const { PayoutAccount } = require("../../models/payoutAccount");
+const {
+  validateListingStep1,
+  validateListingLocation,
+  validateListingPricing,
+  validateListingAmenities,
+  validateListingRules,
+} = require("../../validations/listing.validation");
+
+// ✅ STEP ORDER (GLOBAL)
+const STEP_ORDER = [
+  "basics",
+  "location",
+  "photos",
+  "pricing",
+  "availability",
+  "amenities",
+  "rules",
+  "review",
+];
 
 // ================= CREATE LISTING =================
 const createListing = async (req, res) => {
@@ -12,10 +31,14 @@ const createListing = async (req, res) => {
     const { id: userId } = req.user;
 
     const listing = await Listing.create({
-      hostId: userId,
-      status: "draft",
-      onboardingStep: 1,
-    });
+  hostId: userId,
+  status: "draft",
+  onboardingProgress: {
+    currentStep: "basics",
+    completedSteps: [],
+    lastUpdatedStep: null,
+  },
+});
 
     res.status(201).json({
       success: true,
@@ -28,10 +51,9 @@ const createListing = async (req, res) => {
 };
 
 // ================= UPDATE LISTING =================
-const updateListing = async (req, res) => {
+const updateListingStep = async (req, res) => {
   try {
-    const { id } = req.params;
-    const { step } = req.body;
+    const { id, stepName } = req.params;
     const { id: userId } = req.user;
 
     const listing = await Listing.findOne({ _id: id, hostId: userId });
@@ -43,68 +65,115 @@ const updateListing = async (req, res) => {
       });
     }
 
-    // 🚨 STRICT STEP FLOW
-    if (step > listing.onboardingStep + 1) {
+
+    const step = STEP_ORDER.indexOf(stepName);
+
+if (step === -1) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid step",
+  });
+}
+
+ // ================= VALIDATION =================
+    let validationError;
+
+    if (stepName === "basics") validationError = validateListingStep1(req.body);
+    if (stepName === "location") validationError = validateListingLocation(req.body);
+    if (stepName === "pricing") validationError = validateListingPricing(req.body);
+    if (stepName === "amenities") validationError = validateListingAmenities(req.body);
+    if (stepName === "rules") validationError = validateListingRules(req.body);
+
+    if (validationError?.error) {
       return res.status(400).json({
         success: false,
-        message: `Complete step ${listing.onboardingStep} first`,
+        message: validationError.error.details[0].message,
       });
     }
+    //  STRICT FLOW (same logic)
+    const completedSteps = listing.onboardingProgress?.completedSteps || [];
+
+const currentStep = listing.onboardingProgress?.currentStep || "basics";
+
+// allow if:
+// 1. it's current step
+// 2. OR already completed (edit allowed)
+
+if (stepName !== currentStep && !completedSteps.includes(stepName)) {
+  return res.status(400).json({
+    success: false,
+    message: `Complete '${currentStep}' first`,
+  });
+}
 
     const updateData = {};
 
-    // STEP 1 → BASICS
-    if (step === 1) {
+    // ================= HANDLERS =================
+
+    if (stepName === "basics") {
       updateData.propertyType = req.body.propertyType;
       updateData.basics = { ...listing.basics, ...req.body.basics };
     }
 
-    // STEP 2 → LOCATION
-    if (step === 2) {
-  const { lat, lng, ...rest } = req.body.location || {};
+    if (stepName === "location") {
+      const { lat, lng, ...rest } = req.body.location || {};
 
-  const location = { ...rest };
+      const location = { ...rest };
 
-  // ✅ Only add GeoJSON if both exist
-  if (lat && lng) {
-    location.locationPoint = {
-      type: "Point",
-      coordinates: [parseFloat(lng), parseFloat(lat)],
-    };
-  }
+      if (lat && lng) {
+        location.locationPoint = {
+          type: "Point",
+          coordinates: [parseFloat(lng), parseFloat(lat)],
+        };
+      }
 
-  // ✅ Safety: remove invalid locationPoint
-  if (
-    location.locationPoint &&
-    !location.locationPoint.coordinates
-  ) {
-    delete location.locationPoint;
-  }
+      if (location.locationPoint && !location.locationPoint.coordinates) {
+        delete location.locationPoint;
+      }
 
-  updateData.location = location;
-}
+      updateData.location = location;
+    }
 
-    // STEP 4 → PRICING
-    if (step === 4) {
+    if (stepName === "pricing") {
       updateData.pricing = { ...listing.pricing, ...req.body.pricing };
     }
 
-    // STEP 6 → AMENITIES
-    if (step === 6) {
+    if (stepName === "availability") {
+      updateData.availability = req.body.dates;
+    }
+
+    if (stepName === "amenities") {
       updateData.amenities = req.body.amenities;
     }
 
-    // STEP 7 → RULES
-    if (step === 7) {
+    if (stepName === "rules") {
       updateData.rules = req.body.rules;
     }
 
+    // ================= COMMON =================
     updateData.lastDraftSavedAt = new Date();
 
-    updateData.onboardingStep = Math.max(
-      listing.onboardingStep,
-      step + 1
-    );
+    const progress = listing.onboardingProgress || {
+  currentStep: "basics",
+  completedSteps: [],
+  lastUpdatedStep: null,
+};
+
+// mark step completed
+if (!progress.completedSteps.includes(stepName)) {
+  progress.completedSteps.push(stepName);
+}
+
+// update last updated
+progress.lastUpdatedStep = stepName;
+
+// find next step
+const currentIndex = STEP_ORDER.indexOf(stepName);
+const nextStep = STEP_ORDER[currentIndex + 1] || "review";
+
+progress.currentStep = nextStep;
+
+updateData.onboardingProgress = progress;
 
     const updated = await Listing.findByIdAndUpdate(
       id,
@@ -113,13 +182,14 @@ const updateListing = async (req, res) => {
     );
 
     res.json({
-      success: true,
-      stepCompleted: step,
-      nextStep: updated.onboardingStep,
-      data: updated,
-    });
+  success: true,
+  message: `${stepName} updated`,
+  onboardingProgress: updated.onboardingProgress,
+  data: updated,
+});
+
   } catch (error) {
-    console.error("Update listing error:", error);
+    console.error("Update listing step error:", error);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
@@ -139,6 +209,10 @@ const uploadPhotos = async (req, res) => {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ success: false, message: "No files uploaded" });
     }
+
+    if (!listing.onboardingProgress.completedSteps.includes("photos")) {
+  listing.onboardingProgress.completedSteps.push("photos");
+}
 
     const s3 = createS3Client();
     const uploadedPhotos = [];
@@ -173,9 +247,29 @@ const uploadPhotos = async (req, res) => {
     listing.photos.push(...uploadedPhotos);
 
     // move step
-    if (listing.onboardingStep < 4) {
-      listing.onboardingStep = 4;
-    }
+    const progress = listing.onboardingProgress;
+
+if (!progress.completedSteps.includes("photos")) {
+  progress.completedSteps.push("photos");
+}
+
+progress.lastUpdatedStep = "photos";
+
+const STEP_ORDER = [
+  "basics",
+  "location",
+  "photos",
+  "pricing",
+  "availability",
+  "amenities",
+  "rules",
+  "review",
+];
+
+const nextIndex = STEP_ORDER.indexOf("photos") + 1;
+progress.currentStep = STEP_ORDER[nextIndex] || "review";
+
+listing.onboardingProgress = progress;
 
     listing.lastDraftSavedAt = new Date();
 
@@ -283,9 +377,29 @@ const setAvailability = async (req, res) => {
 
     listing.availability = dates;
 
-    if (listing.onboardingStep < 6) {
-      listing.onboardingStep = 6;
-    }
+    const progress = listing.onboardingProgress;
+
+if (!progress.completedSteps.includes("availability")) {
+  progress.completedSteps.push("availability");
+}
+
+progress.lastUpdatedStep = "availability";
+
+const STEP_ORDER = [
+  "basics",
+  "location",
+  "photos",
+  "pricing",
+  "availability",
+  "amenities",
+  "rules",
+  "review",
+];
+
+const nextIndex = STEP_ORDER.indexOf("availability") + 1;
+progress.currentStep = STEP_ORDER[nextIndex] || "review";
+
+listing.onboardingProgress = progress;
 
     listing.lastDraftSavedAt = new Date();
 
@@ -294,7 +408,7 @@ const setAvailability = async (req, res) => {
     res.json({
       success: true,
       message: "Availability saved",
-      nextStep: listing.onboardingStep,
+      onboardingProgress: listing.onboardingProgress,
     });
 
   } catch (error) {
@@ -317,7 +431,8 @@ const getListingProgress = async (req, res) => {
 
     res.json({
       success: true,
-      currentStep: listing.onboardingStep,
+      currentStep: listing.onboardingProgress?.currentStep,
+completedSteps: listing.onboardingProgress?.completedSteps,
       progress: {
         basics: !!listing.basics?.title,
         location: !!listing.location?.district,
@@ -376,12 +491,26 @@ const submitListing = async (req, res) => {
       });
     }
 
-    if (listing.onboardingStep < 8) {
-      return res.status(400).json({
-        success: false,
-        message: "Complete all steps",
-      });
-    }
+    const requiredSteps = [
+  "basics",
+  "location",
+  "photos",
+  "pricing",
+  "availability",
+  "amenities",
+  "rules",
+];
+
+const isComplete = requiredSteps.every(step =>
+  listing.onboardingProgress.completedSteps.includes(step)
+);
+
+if (!isComplete) {
+  return res.status(400).json({
+    success: false,
+    message: "Complete all steps",
+  });
+}
 
     const kyc = await KYC.findOne({ userId });
     const payout = await PayoutAccount.findOne({ userId });
@@ -394,21 +523,12 @@ const submitListing = async (req, res) => {
       return res.status(400).json({ message: "Payout required" });
     }
 
-    if (
-      !listing.propertyType ||
-      !listing.basics?.title ||
-      !listing.basics?.description ||
-      !listing.location ||
-      !listing.photos?.length ||
-      !listing.pricing?.basePrice ||
-      !listing.amenities?.length ||
-      !listing.rules
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Incomplete data",
-      });
-    }
+    if (!listing.isReadyForReview()) {
+  return res.status(400).json({
+    success: false,
+    message: "Incomplete data",
+  });
+} 
 
     listing.status = "pending_review";
     listing.submittedAt = new Date();
@@ -460,7 +580,7 @@ const deleteFarmhouseListing = async (req, res) => {
 // ================= EXPORT =================
 module.exports = {
   createListing,
-  updateListing,
+  updateListingStep,
   uploadPhotos,
   deletePhoto,
   setCoverPhoto,

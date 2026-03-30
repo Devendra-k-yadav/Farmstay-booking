@@ -92,10 +92,19 @@ const listingSchema = new mongoose.Schema(
       default: [],
     },
 
-    onboardingStep: {
-      type: Number,
-      default: 1,
-    },
+    onboardingProgress: {
+  currentStep: {
+    type: String,
+    default: "basics",
+  },
+  completedSteps: {
+    type: [String],
+    default: [],
+  },
+  lastUpdatedStep: {
+    type: String,
+  },
+},
 
     lastDraftSavedAt: Date,
     submittedAt: Date,
@@ -139,5 +148,18 @@ const listingSchema = new mongoose.Schema(
 listingSchema.index({ "location.locationPoint": "2dsphere" });
 listingSchema.index({ hostId: 1, status: 1 });
 listingSchema.index({ "basics.title": "text", "basics.description": "text" });
+
+listingSchema.methods.isReadyForReview = function () {
+  return (
+    this.propertyType &&
+    this.basics?.title &&
+    this.basics?.description &&
+    this.location?.district &&
+    this.photos?.length > 0 &&
+    this.pricing?.basePrice &&
+    this.amenities?.length > 0 &&
+    this.rules
+  );
+};
 
 module.exports.Listing = mongoose.model("Listing", listingSchema);
