@@ -24,6 +24,7 @@ const hostPermissionMasterRoute = require("./routes/host/permission.master.route
 const farmhouseHostBookingRoute = require("./routes/host/farmhouse.booking.routes");
 const onboardingRoute = require("./routes/host/onboarding.routes");
 const listingRoute = require("./routes/host/listing.routes");
+
 // admin routes
 const adminUserRoute = require("./routes/admin/user.routes");
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -34,9 +35,8 @@ const adminPermissionMasterRoute = require("./routes/admin/permission.master.rou
 const farmhouseAdminBookingRoute = require("./routes/admin/farmhouse.booking.routes");
 const adminListingRoute = require("./routes/admin/listing.routes");
 
-const adminUserRoutes = require("./routes/admin/user.routes");
+// ✅ keep only this (removed duplicate usage)
 const adminHostRoutes = require("./routes/admin/host.routes");
-
 
 const app = express();
 
@@ -56,46 +56,13 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // API Routes
-<<<<<<< HEAD
-app.use("/api/otp", otpRoute);
-app.use("/api/users", userRoute);
-app.use("/api/auth", authRoute);
-app.use("/api/wishlist", wishlistRoute);
-app.use("/api/farmhouse-reviews", farmhouseReviewRoute);
-app.use("/api/farmhouses", farmhouseRoute);
-app.use("/api/bookings", farmhouseBookingRoute);
-
-
-// host API's
-app.use("/api/host/kyc", hostKycRoute);
-app.use("/api/host/payout", hostPayoutRoute);
-app.use("/api/host/farmhouse", hostFarmhouseRoute);
-app.use("/api/host/sub-hosts", hostSubUserRoute);
-app.use("/api/host/permissions", hostPermissionMasterRoute);
-app.use("/api/host/bookings", farmhouseHostBookingRoute);
-app.use("/api/host/onboarding", onboardingRoute);
-app.use("/api/host/listing", listingRoute);
-
-// admin API's
-app.use("/api/admin/users", adminUserRoute);
-app.use("/api/admin/kyc", adminUserKycRoute);
-app.use("/api/admin/payout", adminPayoutRoute);
-app.use("/api/admin/farmhouse", adminFarmhouseRoute);
-app.use("/api/admin/sub-admins", adminSubUserRoute);
-app.use("/api/admin/permissions", adminPermissionMasterRoute);
-app.use("/api/admin/bookings", farmhouseAdminBookingRoute);
-app.use("/api/admin/listings", adminListingRoute);
-
-app.use("/api/admin/users", adminUserRoutes);
-app.use("/api/admin/hosts", adminHostRoutes);
-=======
 app.use("/api/v1/otp", otpRoute);
 app.use("/api/v1/users", userRoute);
 app.use("/api/v1/auth", authRoute);
 app.use("/api/v1/wishlist", wishlistRoute);
 app.use("/api/v1/farmhouses", farmhouseRoute);
 app.use("/api/v1/bookings", farmhouseBookingRoute);
-
+app.use("/api/v1/reviews", farmhouseReviewRoute); // ✅ FIXED
 
 // host API's
 app.use("/api/v1/host/kyc", hostKycRoute);
@@ -104,20 +71,21 @@ app.use("/api/v1/host/farmhouse", hostFarmhouseRoute);
 app.use("/api/v1/host/sub-hosts", hostSubUserRoute);
 app.use("/api/v1/host/permissions", hostPermissionMasterRoute);
 app.use("/api/v1/host/bookings", farmhouseHostBookingRoute);
-
+app.use("/api/v1/host/onboarding", onboardingRoute); // ✅ FIXED
+app.use("/api/v1/host/listing", listingRoute); // ✅ FIXED
 
 // admin API's
 app.use("/api/v1/admin/users", adminUserRoute);
+app.use("/api/v1/admin/hosts", adminHostRoutes); // ✅ FIXED
 app.use("/api/v1/admin/kyc", adminUserKycRoute);
 app.use("/api/v1/admin/payout", adminPayoutRoute);
 app.use("/api/v1/admin/farmhouse", adminFarmhouseRoute);
 app.use("/api/v1/admin/sub-admins", adminSubUserRoute);
 app.use("/api/v1/admin/permissions", adminPermissionMasterRoute);
 app.use("/api/v1/admin/bookings", farmhouseAdminBookingRoute);
->>>>>>> ba47a8cfa0dbbd13351917ab7ad7afb3d9326092
+app.use("/api/v1/admin/listing", adminListingRoute); // ✅ FIXED
 
 // Global error handler
 app.use(errorHandler);
-
 
 module.exports = app;

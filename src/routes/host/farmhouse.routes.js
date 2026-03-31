@@ -53,6 +53,6 @@ router.route("/:id")
   router.patch(
   "/:id/submit",
   [authenticateUser, validateMongoId()],
-  farmhouseController.submitFarmhouse
+  farmhouseController.submitForReview
 );
 module.exports = router;
