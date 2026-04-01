@@ -1,13 +1,15 @@
 const mongoose = require("mongoose");
 
-const photoSchema = new mongoose.Schema({
+// ================= IMAGE SCHEMA =================
+const imageSchema = new mongoose.Schema({
   url: { type: String, required: true },
-  thumbnailUrl: { type: String },
-  width: Number,
-  height: Number,
+  category: { type: String, required: true }, // bedroom, kitchen
+  label: { type: String, required: true },    // master bedroom
+  order: { type: Number, default: 0 },
   isCover: { type: Boolean, default: false },
 });
 
+// ================= AMENITIES =================
 const AMENITIES = [
   "wifi",
   "kitchen",
@@ -25,6 +27,15 @@ const AMENITIES = [
   "smoking_allowed",
 ];
 
+// ================= CANCELLATION POLICIES =================
+const CANCELLATION_POLICIES = [
+  "flexible",   // full refund 24h before
+  "moderate",   // 5 days before
+  "strict",     // limited refund
+  "non_refundable",
+];
+
+// ================= MAIN SCHEMA =================
 const listingSchema = new mongoose.Schema(
   {
     hostId: {
@@ -33,10 +44,18 @@ const listingSchema = new mongoose.Schema(
       required: true,
     },
 
-    // ✅ REMOVE required (STEP 1 handles this)
     propertyType: {
       type: String,
-      enum: ["farmhouse","cottage","villa","treehouse","glamping","cabin","heritage","riverside"],
+      enum: [
+        "farmhouse",
+        "cottage",
+        "villa",
+        "treehouse",
+        "glamping",
+        "cabin",
+        "heritage",
+        "riverside",
+      ],
     },
 
     basics: {
@@ -50,12 +69,9 @@ const listingSchema = new mongoose.Schema(
 
     location: {
       street: String,
-
-     
-      village: { type: String },
-      district: { type: String },
-      state: { type: String },
-
+      village: String,
+      district: String,
+      state: String,
       pincode: String,
       country: { type: String, default: "India" },
       nearbyLandmark: String,
@@ -64,7 +80,7 @@ const listingSchema = new mongoose.Schema(
         type: {
           type: String,
           enum: ["Point"],
-        
+          
         },
         coordinates: {
           type: [Number],
@@ -73,7 +89,22 @@ const listingSchema = new mongoose.Schema(
       },
     },
 
-    photos: [photoSchema],
+    // ✅ NEW AIRBNB IMAGE SYSTEM
+    images: {
+      type: [imageSchema],
+      default: [],
+    },
+
+    // ✅ PHOTO TOUR SECTIONS
+    photoTour: {
+      type: [
+        {
+          category: String,
+          label: String,
+        },
+      ],
+      default: [],
+    },
 
     pricing: {
       basePrice: Number,
@@ -93,30 +124,32 @@ const listingSchema = new mongoose.Schema(
     },
 
     onboardingProgress: {
-  currentStep: {
-    type: String,
-    default: "basics",
-  },
-  completedSteps: {
-    type: [String],
-    default: [],
-  },
-  lastUpdatedStep: {
-    type: String,
-  },
-},
+      currentStep: {
+        type: String,
+        default: "basics",
+      },
+      completedSteps: {
+        type: [String],
+        default: [],
+      },
+      lastUpdatedStep: String,
+    },
 
     lastDraftSavedAt: Date,
     submittedAt: Date,
 
-    availability: [
-      {
-        date: { type: Date, required: true },
-        isAvailable: { type: Boolean, default: true },
-        priceOverride: Number,
-      },
-    ],
+    availability: {
+      type: [
+        {
+          date: { type: Date, required: true },
+          isAvailable: { type: Boolean, default: true },
+          priceOverride: Number,
+        },
+      ],
+      default: [],
+    },
 
+    // ✅ FIXED RULES
     rules: {
       checkInTime: String,
       checkOutTime: String,
@@ -125,12 +158,17 @@ const listingSchema = new mongoose.Schema(
       partiesAllowed: Boolean,
       childrenAllowed: Boolean,
       additionalRules: String,
-      cancellationPolicy: String,
+
+      cancellationPolicy: {
+        type: String,
+        enum: CANCELLATION_POLICIES,
+        default: "moderate",
+      },
     },
 
     status: {
       type: String,
-      enum: ["draft","pending_review","published","rejected"],
+      enum: ["draft", "pending_review", "published", "rejected"],
       default: "draft",
     },
 
@@ -140,25 +178,56 @@ const listingSchema = new mongoose.Schema(
     },
 
     isDeleted: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 );
 
-// INDEXES
+// ================= INDEXES =================
 listingSchema.index({ "location.locationPoint": "2dsphere" });
 listingSchema.index({ hostId: 1, status: 1 });
 listingSchema.index({ "basics.title": "text", "basics.description": "text" });
 
+// ================= METHODS =================
+
+// ✅ STEP TRACKING
+listingSchema.methods.completeStep = function (stepName) {
+  if (!this.onboardingProgress.completedSteps.includes(stepName)) {
+    this.onboardingProgress.completedSteps.push(stepName);
+  }
+
+  this.onboardingProgress.lastUpdatedStep = stepName;
+
+  const STEP_ORDER = [
+    "basics",
+    "location",
+    "photo_tour",
+    "pricing",
+    "availability",
+    "amenities",
+    "rules",
+    "review",
+  ];
+
+  const currentIndex = STEP_ORDER.indexOf(stepName);
+  const nextStep = STEP_ORDER[currentIndex + 1] || "review";
+
+  this.onboardingProgress.currentStep = nextStep;
+};
+
+// ✅ READY CHECK (UPDATED)
 listingSchema.methods.isReadyForReview = function () {
   return (
     this.propertyType &&
     this.basics?.title &&
     this.basics?.description &&
     this.location?.district &&
-    this.photos?.length > 0 &&
+    this.photoTour?.length > 0 &&
+    this.images?.length > 0 &&
     this.pricing?.basePrice &&
     this.amenities?.length > 0 &&
-    this.rules
+    this.rules &&
+    this.availability?.length > 0
   );
 };
 

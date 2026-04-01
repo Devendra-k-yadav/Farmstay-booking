@@ -64,6 +64,14 @@ router
     controller.getListingProgress
   );
 
+  // REVIEW
+  router
+  .route("/:id/review")
+  .get(
+    [authenticateUser, validateMongoId()],
+    controller.getListingReview
+  );
+  
 // SUBMIT
 router
   .route("/:id/submit")

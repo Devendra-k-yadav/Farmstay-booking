@@ -2,579 +2,541 @@ const { Listing } = require("../../models/listing");
 const createS3Client = require("../../config/s3");
 const { PutObjectCommand, DeleteObjectCommand } = require("@aws-sdk/client-s3");
 const { randomString } = require("../../utils/stringUtils");
-const { imageSize } = require("image-size");
 const { KYC } = require("../../models/kyc");
 const { PayoutAccount } = require("../../models/payoutAccount");
-const {
-  validateListingStep1,
-  validateListingLocation,
-  validateListingPricing,
-  validateListingAmenities,
-  validateListingRules,
-} = require("../../validations/listing.validation");
 
-// ✅ STEP ORDER (GLOBAL)
-const STEP_ORDER = [
-  "basics",
-  "location",
-  "photos",
-  "pricing",
-  "availability",
-  "amenities",
-  "rules",
-  "review",
-];
-
-// ================= CREATE LISTING =================
+// ================= CREATE =================
 const createListing = async (req, res) => {
-  try {
-    const { id: userId } = req.user;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.create({
-  hostId: userId,
-  status: "draft",
-  onboardingProgress: {
-    currentStep: "basics",
-    completedSteps: [],
-    lastUpdatedStep: null,
-  },
-});
+  const listing = await Listing.create({
+    hostId: userId,
+    status: "draft",
+    onboardingProgress: {
+      currentStep: "basics",
+      completedSteps: [],
+    },
+  });
 
-    res.status(201).json({
-      success: true,
-      data: { listingId: listing._id },
-    });
-  } catch (error) {
-    console.error("Create listing error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
+  res.status(201).json({
+    success: true,
+    data: listing,
+  });
 };
 
-// ================= UPDATE LISTING =================
+// ================= UPDATE STEP =================
 const updateListingStep = async (req, res) => {
-  try {
-    const { id, stepName } = req.params;
-    const { id: userId } = req.user;
+  let { id, stepName } = req.params;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
+  if (stepName === "photo-tour") stepName = "photo_tour";
 
-    if (!listing) {
-      return res.status(404).json({
-        success: false,
-        message: "Listing not found",
-      });
-    }
-
-
-    const step = STEP_ORDER.indexOf(stepName);
-
-if (step === -1) {
-  return res.status(400).json({
-    success: false,
-    message: "Invalid step",
+  const listing = await Listing.findOne({
+    _id: id,
+    hostId: userId,
+    isDeleted: false,
   });
-}
 
- // ================= VALIDATION =================
-    let validationError;
+  if (!listing) {
+    return res.status(404).json({ success: false, message: "Listing not found" });
+  }
 
-    if (stepName === "basics") validationError = validateListingStep1(req.body);
-    if (stepName === "location") validationError = validateListingLocation(req.body);
-    if (stepName === "pricing") validationError = validateListingPricing(req.body);
-    if (stepName === "amenities") validationError = validateListingAmenities(req.body);
-    if (stepName === "rules") validationError = validateListingRules(req.body);
+  
 
-    if (validationError?.error) {
+  // ✅ STATUS RESTRICTION
+  if (listing.status === "pending_review") {
+    return res.status(400).json({
+      success: false,
+      message: "Cannot edit while under review",
+    });
+  }
+
+  if (listing.status === "published") {
+    const allowed = ["pricing", "rules", "amenities"];
+
+    if (!allowed.includes(stepName)) {
       return res.status(400).json({
         success: false,
-        message: validationError.error.details[0].message,
+        message: `Cannot update '${stepName}' after publish`,
       });
     }
-    //  STRICT FLOW (same logic)
-    const completedSteps = listing.onboardingProgress?.completedSteps || [];
+  }
 
-const currentStep = listing.onboardingProgress?.currentStep || "basics";
+  // ✅ STRICT STEP FLOW
+  let currentStep = listing.onboardingProgress.currentStep;
 
-// allow if:
-// 1. it's current step
-// 2. OR already completed (edit allowed)
-
-if (stepName !== currentStep && !completedSteps.includes(stepName)) {
-  return res.status(400).json({
-    success: false,
-    message: `Complete '${currentStep}' first`,
-  });
+if (!currentStep) {
+  listing.onboardingProgress.currentStep = "basics";
+  currentStep = "basics";
 }
+  const completedSteps = listing.onboardingProgress.completedSteps;
 
-    const updateData = {};
+  if (stepName !== currentStep && !completedSteps.includes(stepName)) {
+    return res.status(400).json({
+      success: false,
+      message: `Complete '${currentStep}' first`,
+    });
+  }
 
-    // ================= HANDLERS =================
+  const stepHandlers = {
+    basics: () => {
+      listing.propertyType = req.body.propertyType;
+      listing.basics = { ...listing.basics, ...req.body.basics };
+    },
 
-    if (stepName === "basics") {
-      updateData.propertyType = req.body.propertyType;
-      updateData.basics = { ...listing.basics, ...req.body.basics };
-    }
-
-    if (stepName === "location") {
+    location: () => {
       const { lat, lng, ...rest } = req.body.location || {};
 
-      const location = { ...rest };
+      listing.location = {
+        ...rest,
+        ...(lat && lng && {
+          locationPoint: {
+            type: "Point",
+            coordinates: [parseFloat(lng), parseFloat(lat)],
+          },
+        }),
+      };
+    },
 
-      if (lat && lng) {
-        location.locationPoint = {
-          type: "Point",
-          coordinates: [parseFloat(lng), parseFloat(lat)],
-        };
+    photo_tour: async () => {
+      const newSections = req.body.sections || [];
+
+      const validSections = new Set(
+        newSections.map((s) => `${s.category}-${s.label}`)
+      );
+
+      const imagesToKeep = [];
+      const imagesToDelete = [];
+
+      listing.images.forEach((img) => {
+        const key = `${img.category}-${img.label}`;
+
+        if (validSections.has(key)) {
+          imagesToKeep.push(img);
+        } else {
+          imagesToDelete.push(img);
+        }
+      });
+
+      if (imagesToDelete.length) {
+        const s3 = createS3Client();
+
+        await Promise.allSettled(
+          imagesToDelete.map((img) => {
+            const key = new URL(img.url).pathname.substring(1);
+
+            return s3.send(
+              new DeleteObjectCommand({
+                Bucket: process.env.AWS_BUCKET_NAME,
+                Key: key,
+              })
+            );
+          })
+        );
       }
 
-      if (location.locationPoint && !location.locationPoint.coordinates) {
-        delete location.locationPoint;
-      }
+      listing.images = imagesToKeep;
 
-      updateData.location = location;
-    }
+      // reorder per section
+      const grouped = {};
 
-    if (stepName === "pricing") {
-      updateData.pricing = { ...listing.pricing, ...req.body.pricing };
-    }
+      listing.images.forEach((img) => {
+        const key = `${img.category}-${img.label}`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(img);
+      });
 
-    if (stepName === "availability") {
-      updateData.availability = req.body.dates;
-    }
+      Object.values(grouped).forEach((group) => {
+        group
+          .sort((a, b) => a.order - b.order)
+          .forEach((img, index) => {
+            img.order = index;
+          });
+      });
 
-    if (stepName === "amenities") {
-      updateData.amenities = req.body.amenities;
-    }
-
-    if (stepName === "rules") {
-      updateData.rules = req.body.rules;
-    }
-
-    // ================= COMMON =================
-    updateData.lastDraftSavedAt = new Date();
-
-    const progress = listing.onboardingProgress || {
-  currentStep: "basics",
-  completedSteps: [],
-  lastUpdatedStep: null,
-};
-
-// mark step completed
-if (!progress.completedSteps.includes(stepName)) {
-  progress.completedSteps.push(stepName);
+      if (!listing.images.some((img) => img.isCover) && listing.images.length) {
+  listing.images.sort((a, b) => a.order - b.order);
+  listing.images[0].isCover = true;
 }
 
-// update last updated
-progress.lastUpdatedStep = stepName;
+      listing.photoTour = newSections;
+    },
 
-// find next step
-const currentIndex = STEP_ORDER.indexOf(stepName);
-const nextStep = STEP_ORDER[currentIndex + 1] || "review";
+    amenities: () => {
+      listing.amenities = req.body.amenities || [];
+    },
 
-progress.currentStep = nextStep;
+    pricing: () => {
+      listing.pricing = { ...listing.pricing, ...req.body.pricing };
+    },
 
-updateData.onboardingProgress = progress;
+    availability: () => {
+      const { dates = [] } = req.body;
+      listing.availability.push(...dates);
+    },
 
-    const updated = await Listing.findByIdAndUpdate(
-      id,
-      { $set: updateData },
-      { new: true }
+    rules: () => {
+      listing.rules = { ...listing.rules, ...req.body.rules };
+    },
+  };
+
+  const handler = stepHandlers[stepName];
+
+  if (!handler) {
+    return res.status(400).json({ success: false, message: "Invalid step" });
+  }
+
+  await handler();
+
+  listing.completeStep(stepName);
+  listing.lastDraftSavedAt = new Date();
+
+  await listing.save();
+
+  res.json({
+    success: true,
+    message: `${stepName} updated`,
+    data: listing,
+    nextStep: listing.onboardingProgress.currentStep,
+  });
+};
+
+// ================= ADD IMAGES =================
+const uploadPhotos = async (req, res) => {
+  const { id } = req.params;
+  const { id: userId } = req.user;
+
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
+
+  if (!listing) return res.status(404).json({ success: false });
+
+  // ✅ LOCK WHEN UNDER REVIEW
+  if (listing.status === "pending_review") {
+    return res.status(400).json({ message: "Locked for review" });
+  }
+
+  // ✅ PHOTO TOUR REQUIRED
+  if (!listing.photoTour.length) {
+    return res.status(400).json({
+      success: false,
+      message: "Define photo tour sections first",
+    });
+  }
+
+  const files = req.files || [];
+  const { categories = [], labels = [] } = req.body;
+
+  const catArr = Array.isArray(categories) ? categories : [categories];
+  const labelArr = Array.isArray(labels) ? labels : [labels];
+
+  if (files.length !== catArr.length || files.length !== labelArr.length) {
+    return res.status(400).json({ message: "Mismatch data" });
+  }
+
+  // ✅ GLOBAL IMAGE LIMIT
+  if (listing.images.length >= 30) {
+    return res.status(400).json({
+      message: "Max 30 images allowed",
+    });
+  }
+
+
+  const s3 = createS3Client();
+
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    const category = catArr[i];
+    const label = labelArr[i];
+
+    const isValid = listing.photoTour.some(
+      (s) => s.category === category && s.label === label
     );
 
-    res.json({
-  success: true,
-  message: `${stepName} updated`,
-  onboardingProgress: updated.onboardingProgress,
-  data: updated,
-});
-
-  } catch (error) {
-    console.error("Update listing step error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
-};
-
-// ================= UPLOAD PHOTOS =================
-const uploadPhotos = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { id: userId } = req.user;
-
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
-
-    if (!listing) {
-      return res.status(404).json({ success: false, message: "Listing not found" });
+    if (!isValid) {
+      return res.status(400).json({ message: "Invalid section" });
     }
 
-    if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ success: false, message: "No files uploaded" });
+    const count = listing.images.filter(
+      (img) => img.category === category && img.label === label
+    ).length;
+
+    if (count >= 5) {
+      return res.status(400).json({ message: "Max 5 images per section" });
     }
 
-    if (!listing.onboardingProgress.completedSteps.includes("photos")) {
-  listing.onboardingProgress.completedSteps.push("photos");
-}
+    const key = `listings/${id}/${randomString()}-${file.originalname}`;
 
-    const s3 = createS3Client();
-    const uploadedPhotos = [];
-
-    await Promise.all(
-      req.files.map(async (file) => {
-        const key = `listings/${id}/${randomString()}-${file.originalname}`;
-
-        await s3.send(new PutObjectCommand({
-          Bucket: process.env.AWS_BUCKET_NAME,
-          Key: key,
-          Body: file.buffer,
-          ContentType: file.mimetype,
-        }));
-
-        const dimensions = imageSize(file.buffer);
-
-        uploadedPhotos.push({
-          url: `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`,
-          thumbnailUrl: `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`,
-          width: dimensions.width,
-          height: dimensions.height,
-        });
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: process.env.AWS_BUCKET_NAME,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype,
       })
     );
 
-    // set cover automatically
-    if (listing.photos.length === 0 && uploadedPhotos.length > 0) {
-      uploadedPhotos[0].isCover = true;
-    }
+    const url = `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
 
-    listing.photos.push(...uploadedPhotos);
+    listing.images.push({
+      url,
+      category,
+      label,
+      order: count,
+    });
+  }
 
-    // move step
-    const progress = listing.onboardingProgress;
-
-if (!progress.completedSteps.includes("photos")) {
-  progress.completedSteps.push("photos");
+  if (!listing.images.some((img) => img.isCover) && listing.images.length) {
+  listing.images.sort((a, b) => a.order - b.order);
+  listing.images[0].isCover = true;
 }
 
-progress.lastUpdatedStep = "photos";
+  listing.completeStep("photo_tour");
 
-const STEP_ORDER = [
-  "basics",
-  "location",
-  "photos",
-  "pricing",
-  "availability",
-  "amenities",
-  "rules",
-  "review",
-];
+  await listing.save();
 
-const nextIndex = STEP_ORDER.indexOf("photos") + 1;
-progress.currentStep = STEP_ORDER[nextIndex] || "review";
-
-listing.onboardingProgress = progress;
-
-    listing.lastDraftSavedAt = new Date();
-
-    await listing.save();
-
-    res.json({
-      success: true,
-      data: { photos: listing.photos },
-    });
-
-  } catch (error) {
-    console.error("Upload photos error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
+  res.json({ success: true, data: listing.images });
 };
 
-// ================= DELETE PHOTO =================
+// ================= DELETE IMAGE =================
 const deletePhoto = async (req, res) => {
-  try {
-    const { id, photoId } = req.params;
-    const { id: userId } = req.user;
+  const { id, photoId } = req.params;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
 
-    if (!listing) {
-      return res.status(404).json({ success: false, message: "Listing not found" });
-    }
+  if (!listing) return res.status(404).json({ success: false });
 
-    const photo = listing.photos.id(photoId);
+  const image = listing.images.id(photoId);
 
-    if (!photo) {
-      return res.status(404).json({ success: false, message: "Photo not found" });
-    }
+  if (!image) return res.status(404).json({ success: false });
 
-    const s3 = createS3Client();
-    const key = photo.url.split(".amazonaws.com/")[1];
+  if (listing.status === "pending_review") {
+  return res.status(400).json({ message: "Locked for review" });
+}
 
-    await s3.send(new DeleteObjectCommand({
+  // ✅ MIN IMAGE CHECK
+  if (listing.images.length - 1 < 1) {
+    return res.status(400).json({
+      success: false,
+      message: "At least one image required",
+    });
+  }
+
+  const s3 = createS3Client();
+  const key = new URL(image.url).pathname.substring(1);
+
+  await s3.send(
+    new DeleteObjectCommand({
       Bucket: process.env.AWS_BUCKET_NAME,
       Key: key,
-    }));
+    })
+  );
 
-    listing.photos.pull(photoId);
+  listing.images.pull(photoId);
 
-    await listing.save();
+  // ✅ REORDER PER SECTION
+  const grouped = {};
 
-    res.json({
-      success: true,
-      message: "Photo deleted successfully",
-    });
+  listing.images.forEach((img) => {
+    const key = `${img.category}-${img.label}`;
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(img);
+  });
 
-  } catch (error) {
-    console.error("Delete photo error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
+  Object.values(grouped).forEach((group) => {
+    group
+      .sort((a, b) => a.order - b.order)
+      .forEach((img, index) => {
+        img.order = index;
+      });
+  });
+
+  // ✅ ENSURE COVER
+  if (!listing.images.some((img) => img.isCover) && listing.images.length) {
+  listing.images.sort((a, b) => a.order - b.order);
+  listing.images[0].isCover = true;
+}
+
+  await listing.save();
+
+  res.json({
+    success: true,
+    message: "Image deleted successfully",
+    data: listing.images,
+  });
 };
 
 // ================= SET COVER =================
 const setCoverPhoto = async (req, res) => {
-  try {
-    const { id, photoId } = req.params;
-    const { id: userId } = req.user;
+  const { id, photoId } = req.params;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
 
-    if (!listing) {
-      return res.status(404).json({ success: false, message: "Listing not found" });
-    }
+  if (!listing) return res.status(404).json({ success: false });
 
-    const photo = listing.photos.id(photoId);
-
-    if (!photo) {
-      return res.status(404).json({ success: false, message: "Photo not found" });
-    }
-
-    listing.photos.forEach((p) => (p.isCover = false));
-    photo.isCover = true;
-
-    await listing.save();
-
-    res.json({
-      success: true,
-      message: "Cover photo updated",
-      data: listing.photos,
-    });
-
-  } catch (error) {
-    console.error("Set cover error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
-  }
-};
-
-// ================= AVAILABILITY =================
-const setAvailability = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { id: userId } = req.user;
-    const { dates } = req.body;
-
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
-
-    if (!listing) {
-      return res.status(404).json({ success: false, message: "Listing not found" });
-    }
-
-    listing.availability = dates;
-
-    const progress = listing.onboardingProgress;
-
-if (!progress.completedSteps.includes("availability")) {
-  progress.completedSteps.push("availability");
+  if (listing.status === "pending_review") {
+  return res.status(400).json({ message: "Locked for review" });
 }
 
-progress.lastUpdatedStep = "availability";
+listing.images.forEach((img) => (img.isCover = false));
 
-const STEP_ORDER = [
-  "basics",
-  "location",
-  "photos",
-  "pricing",
-  "availability",
-  "amenities",
-  "rules",
-  "review",
-];
+  const image = listing.images.id(photoId);
+  if (image) image.isCover = true;
 
-const nextIndex = STEP_ORDER.indexOf("availability") + 1;
-progress.currentStep = STEP_ORDER[nextIndex] || "review";
+  await listing.save();
 
-listing.onboardingProgress = progress;
+  res.json({ success: true, data: listing.images });
+};
 
-    listing.lastDraftSavedAt = new Date();
+// ================= SET AVAILABILITY =================
+const setAvailability = async (req, res) => {
+  const { id } = req.params;
+  const { dates } = req.body;
+  const { id: userId } = req.user;
 
-    await listing.save();
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
 
-    res.json({
-      success: true,
-      message: "Availability saved",
-      onboardingProgress: listing.onboardingProgress,
-    });
+  if (!listing) return res.status(404).json({ success: false });
 
-  } catch (error) {
-    console.error("Availability error:", error);
-    res.status(500).json({ success: false, message: "Server error" });
+  // ✅ LOCK WHEN UNDER REVIEW
+  if (listing.status === "pending_review") {
+    return res.status(400).json({ message: "Locked for review" });
   }
+
+  listing.availability.push(...dates);
+
+  listing.completeStep("availability");
+
+  await listing.save();
+
+  res.json({ success: true });
 };
 
 // ================= PROGRESS =================
 const getListingProgress = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { id: userId } = req.user;
+  const { id } = req.params;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.findOne({ _id: id, hostId: userId });
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
 
-    if (!listing) {
-      return res.status(404).json({ success: false });
-    }
+  if (!listing) return res.status(404).json({ success: false });
 
-    res.json({
-      success: true,
-      currentStep: listing.onboardingProgress?.currentStep,
-completedSteps: listing.onboardingProgress?.completedSteps,
-      progress: {
-        basics: !!listing.basics?.title,
-        location: !!listing.location?.district,
-        photos: listing.photos.length > 0,
-        pricing: !!listing.pricing?.basePrice,
-        availability: listing.availability?.length > 0,
-        amenities: listing.amenities.length > 0,
-        rules: !!listing.rules,
-      },
-    });
-
-  } catch (error) {
-    console.error("Progress error:", error);
-    res.status(500).json({ success: false });
-  }
+  res.json({
+    success: true,
+    currentStep: listing.onboardingProgress.currentStep,
+    completedSteps: listing.onboardingProgress.completedSteps,
+    isReadyForReview: listing.isReadyForReview(),
+  });
 };
 
 // ================= GET MY LISTINGS =================
 const getMyFarmhouseListings = async (req, res) => {
-  try {
-    const { id: userId } = req.user;
+  const { id: userId } = req.user;
 
-    const listings = await Listing.find({
-      hostId: userId,
-      isDeleted: false,
-    }).sort({ createdAt: -1 });
+  const listings = await Listing.find({
+    hostId: userId,
+    isDeleted: false,
+  }).sort({ createdAt: -1 });
 
-    res.json({
-      success: true,
-      count: listings.length,
-      data: listings,
+  res.json({ success: true, data: listings });
+};
+
+// ================= DELETE =================
+const deleteFarmhouseListing = async (req, res) => {
+  const { id } = req.params;
+  const { id: userId } = req.user;
+
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
+
+  if (!listing) return res.status(404).json({ success: false });
+
+  listing.isDeleted = true;
+  listing.isActive = false;
+
+  await listing.save();
+
+  res.json({ success: true, message: "Deleted" });
+};
+// ================= Review =================
+const getListingReview = async (req, res) => {
+  const { id } = req.params;
+  const { id: userId } = req.user;
+
+  const listing = await Listing.findOne({
+    _id: id,
+    hostId: userId,
+    isDeleted: false,
+  });
+
+  if (!listing) {
+    return res.status(404).json({
+      success: false,
+      message: "Listing not found",
     });
-
-  } catch (error) {
-    console.error("Get listings error:", error);
-    res.status(500).json({ success: false });
   }
+
+  const data = {
+    propertyType: listing.propertyType,
+
+    basics: listing.basics,
+
+    location: listing.location,
+
+    pricing: listing.pricing,
+
+    amenities: listing.amenities,
+
+    rules: listing.rules,
+
+    photos: listing.images || listing.photos, // support both cases
+
+    photoTour: listing.photoTour,
+
+    availability: listing.availability,
+
+    status: listing.status,
+
+    isReadyForReview: listing.isReadyForReview(),
+  };
+
+  res.json({
+    success: true,
+    message: "Listing review fetched",
+    data,
+  });
 };
 
 // ================= SUBMIT =================
 const submitListing = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { id: userId } = req.user;
+  const { id } = req.params;
+  const { id: userId } = req.user;
 
-    const listing = await Listing.findOne({
-      _id: id,
-      hostId: userId,
-      isDeleted: false,
-    });
+  const listing = await Listing.findOne({ _id: id, hostId: userId });
 
-    if (!listing) {
-      return res.status(404).json({
-        success: false,
-        message: "Listing not found",
-      });
-    }
+  if (!listing) return res.status(404).json({ success: false });
 
-    const requiredSteps = [
-  "basics",
-  "location",
-  "photos",
-  "pricing",
-  "availability",
-  "amenities",
-  "rules",
-];
-
-const isComplete = requiredSteps.every(step =>
-  listing.onboardingProgress.completedSteps.includes(step)
-);
-
-if (!isComplete) {
-  return res.status(400).json({
-    success: false,
-    message: "Complete all steps",
-  });
-}
-
-    const kyc = await KYC.findOne({ userId });
-    const payout = await PayoutAccount.findOne({ userId });
-
-    if (!kyc || kyc.status !== "approved") {
-      return res.status(400).json({ message: "KYC required" });
-    }
-
-    if (!payout || payout.status !== "approved") {
-      return res.status(400).json({ message: "Payout required" });
-    }
-
-    if (!listing.isReadyForReview()) {
-  return res.status(400).json({
-    success: false,
-    message: "Incomplete data",
-  });
-} 
-
-    listing.status = "pending_review";
-    listing.submittedAt = new Date();
-
-    await listing.save();
-
-    res.json({
-      success: true,
-      message: "Listing submitted successfully",
-    });
-
-  } catch (error) {
-    console.error("Submit error:", error);
-    res.status(500).json({ success: false });
+  if (!listing.isReadyForReview()) {
+    return res.status(400).json({ message: "Incomplete data" });
   }
-};
 
-// ================= DELETE LISTING =================
-const deleteFarmhouseListing = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { id: userId } = req.user;
+  const kyc = await KYC.findOne({ userId });
+  const payout = await PayoutAccount.findOne({ userId });
 
-    const listing = await Listing.findOne({
-      _id: id,
-      hostId: userId,
-      isDeleted: false,
-    });
-
-    if (!listing) {
-      return res.status(404).json({ success: false });
-    }
-
-    listing.isDeleted = true;
-
-    await listing.save();
-
-    res.json({
-      success: true,
-      message: "Listing deleted",
-    });
-
-  } catch (error) {
-    console.error("Delete listing error:", error);
-    res.status(500).json({ success: false });
+  if (!kyc || kyc.status !== "approved") {
+    return res.status(400).json({ message: "KYC required" });
   }
+
+  if (!payout || payout.status !== "approved") {
+    return res.status(400).json({ message: "Payout required" });
+  }
+
+  listing.status = "pending_review";
+  listing.submittedAt = new Date();
+
+  await listing.save();
+
+  res.json({ success: true, message: "Submitted successfully" });
 };
 
 // ================= EXPORT =================
@@ -587,6 +549,7 @@ module.exports = {
   setAvailability,
   getListingProgress,
   getMyFarmhouseListings,
-  submitListing,
   deleteFarmhouseListing,
+  getListingReview,
+  submitListing,
 };

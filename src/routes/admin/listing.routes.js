@@ -46,7 +46,7 @@ router.patch(
     authorizeRole("admin", "sub-admin"),
     authorizePermission(),
     validateMongoId("listingId"),
-     validator((body) => validateListingStatusUpdate.validate(body)), // optional but recommended
+    validator(validateListingStatusUpdate),
   ],
   controller.updateListingStatus
 );
