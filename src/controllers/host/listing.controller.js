@@ -5,6 +5,8 @@ const { randomString } = require("../../utils/stringUtils");
 const { KYC } = require("../../models/kyc");
 const { PayoutAccount } = require("../../models/payoutAccount");
 
+const OPTIONAL_STEPS = [];
+
 // ================= CREATE =================
 const createListing = async (req, res) => {
   const { id: userId } = req.user;
@@ -41,9 +43,6 @@ const updateListingStep = async (req, res) => {
     return res.status(404).json({ success: false, message: "Listing not found" });
   }
 
-  
-
-  // ✅ STATUS RESTRICTION
   if (listing.status === "pending_review") {
     return res.status(400).json({
       success: false,
@@ -62,16 +61,19 @@ const updateListingStep = async (req, res) => {
     }
   }
 
-  // ✅ STRICT STEP FLOW
   let currentStep = listing.onboardingProgress.currentStep;
 
-if (!currentStep) {
-  listing.onboardingProgress.currentStep = "basics";
-  currentStep = "basics";
-}
+  if (!currentStep) {
+    listing.onboardingProgress.currentStep = "basics";
+    currentStep = "basics";
+  }
+
   const completedSteps = listing.onboardingProgress.completedSteps;
 
-  if (stepName !== currentStep && !completedSteps.includes(stepName)) {
+  if (
+    stepName !== currentStep &&
+    !completedSteps.includes(stepName)
+  ) {
     return res.status(400).json({
       success: false,
       message: `Complete '${currentStep}' first`,
@@ -137,7 +139,6 @@ if (!currentStep) {
 
       listing.images = imagesToKeep;
 
-      // reorder per section
       const grouped = {};
 
       listing.images.forEach((img) => {
@@ -155,9 +156,9 @@ if (!currentStep) {
       });
 
       if (!listing.images.some((img) => img.isCover) && listing.images.length) {
-  listing.images.sort((a, b) => a.order - b.order);
-  listing.images[0].isCover = true;
-}
+        listing.images.sort((a, b) => a.order - b.order);
+        listing.images[0].isCover = true;
+      }
 
       listing.photoTour = newSections;
     },
@@ -168,11 +169,6 @@ if (!currentStep) {
 
     pricing: () => {
       listing.pricing = { ...listing.pricing, ...req.body.pricing };
-    },
-
-    availability: () => {
-      const { dates = [] } = req.body;
-      listing.availability.push(...dates);
     },
 
     rules: () => {
@@ -201,21 +197,18 @@ if (!currentStep) {
   });
 };
 
-// ================= ADD IMAGES =================
+// ================= UPLOAD PHOTOS =================
 const uploadPhotos = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
-  // ✅ LOCK WHEN UNDER REVIEW
   if (listing.status === "pending_review") {
     return res.status(400).json({ message: "Locked for review" });
   }
 
-  // ✅ PHOTO TOUR REQUIRED
   if (!listing.photoTour.length) {
     return res.status(400).json({
       success: false,
@@ -233,13 +226,9 @@ const uploadPhotos = async (req, res) => {
     return res.status(400).json({ message: "Mismatch data" });
   }
 
-  // ✅ GLOBAL IMAGE LIMIT
   if (listing.images.length >= 30) {
-    return res.status(400).json({
-      message: "Max 30 images allowed",
-    });
+    return res.status(400).json({ message: "Max 30 images allowed" });
   }
-
 
   const s3 = createS3Client();
 
@@ -286,35 +275,31 @@ const uploadPhotos = async (req, res) => {
   }
 
   if (!listing.images.some((img) => img.isCover) && listing.images.length) {
-  listing.images.sort((a, b) => a.order - b.order);
-  listing.images[0].isCover = true;
-}
+    listing.images.sort((a, b) => a.order - b.order);
+    listing.images[0].isCover = true;
+  }
 
   listing.completeStep("photo_tour");
-
   await listing.save();
 
   res.json({ success: true, data: listing.images });
 };
 
-// ================= DELETE IMAGE =================
+// ================= DELETE PHOTO =================
 const deletePhoto = async (req, res) => {
   const { id, photoId } = req.params;
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
   const image = listing.images.id(photoId);
-
   if (!image) return res.status(404).json({ success: false });
 
   if (listing.status === "pending_review") {
-  return res.status(400).json({ message: "Locked for review" });
-}
+    return res.status(400).json({ message: "Locked for review" });
+  }
 
-  // ✅ MIN IMAGE CHECK
   if (listing.images.length - 1 < 1) {
     return res.status(400).json({
       success: false,
@@ -334,9 +319,8 @@ const deletePhoto = async (req, res) => {
 
   listing.images.pull(photoId);
 
-  // ✅ REORDER PER SECTION
+  // reorder
   const grouped = {};
-
   listing.images.forEach((img) => {
     const key = `${img.category}-${img.label}`;
     if (!grouped[key]) grouped[key] = [];
@@ -351,11 +335,10 @@ const deletePhoto = async (req, res) => {
       });
   });
 
-  // ✅ ENSURE COVER
   if (!listing.images.some((img) => img.isCover) && listing.images.length) {
-  listing.images.sort((a, b) => a.order - b.order);
-  listing.images[0].isCover = true;
-}
+    listing.images.sort((a, b) => a.order - b.order);
+    listing.images[0].isCover = true;
+  }
 
   await listing.save();
 
@@ -372,14 +355,13 @@ const setCoverPhoto = async (req, res) => {
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
   if (listing.status === "pending_review") {
-  return res.status(400).json({ message: "Locked for review" });
-}
+    return res.status(400).json({ message: "Locked for review" });
+  }
 
-listing.images.forEach((img) => (img.isCover = false));
+  listing.images.forEach((img) => (img.isCover = false));
 
   const image = listing.images.id(photoId);
   if (image) image.isCover = true;
@@ -389,37 +371,12 @@ listing.images.forEach((img) => (img.isCover = false));
   res.json({ success: true, data: listing.images });
 };
 
-// ================= SET AVAILABILITY =================
-const setAvailability = async (req, res) => {
-  const { id } = req.params;
-  const { dates } = req.body;
-  const { id: userId } = req.user;
-
-  const listing = await Listing.findOne({ _id: id, hostId: userId });
-
-  if (!listing) return res.status(404).json({ success: false });
-
-  // ✅ LOCK WHEN UNDER REVIEW
-  if (listing.status === "pending_review") {
-    return res.status(400).json({ message: "Locked for review" });
-  }
-
-  listing.availability.push(...dates);
-
-  listing.completeStep("availability");
-
-  await listing.save();
-
-  res.json({ success: true });
-};
-
-// ================= PROGRESS =================
+// ================= OTHER =================
 const getListingProgress = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
   res.json({
@@ -430,7 +387,6 @@ const getListingProgress = async (req, res) => {
   });
 };
 
-// ================= GET MY LISTINGS =================
 const getMyFarmhouseListings = async (req, res) => {
   const { id: userId } = req.user;
 
@@ -442,13 +398,11 @@ const getMyFarmhouseListings = async (req, res) => {
   res.json({ success: true, data: listings });
 };
 
-// ================= DELETE =================
 const deleteFarmhouseListing = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
   listing.isDeleted = true;
@@ -458,7 +412,7 @@ const deleteFarmhouseListing = async (req, res) => {
 
   res.json({ success: true, message: "Deleted" });
 };
-// ================= Review =================
+
 const getListingReview = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
@@ -478,25 +432,14 @@ const getListingReview = async (req, res) => {
 
   const data = {
     propertyType: listing.propertyType,
-
     basics: listing.basics,
-
     location: listing.location,
-
     pricing: listing.pricing,
-
     amenities: listing.amenities,
-
     rules: listing.rules,
-
-    photos: listing.images || listing.photos, // support both cases
-
+    photos: listing.images,
     photoTour: listing.photoTour,
-
-    availability: listing.availability,
-
     status: listing.status,
-
     isReadyForReview: listing.isReadyForReview(),
   };
 
@@ -507,13 +450,11 @@ const getListingReview = async (req, res) => {
   });
 };
 
-// ================= SUBMIT =================
 const submitListing = async (req, res) => {
   const { id } = req.params;
   const { id: userId } = req.user;
 
   const listing = await Listing.findOne({ _id: id, hostId: userId });
-
   if (!listing) return res.status(404).json({ success: false });
 
   if (!listing.isReadyForReview()) {
@@ -539,14 +480,12 @@ const submitListing = async (req, res) => {
   res.json({ success: true, message: "Submitted successfully" });
 };
 
-// ================= EXPORT =================
 module.exports = {
   createListing,
   updateListingStep,
   uploadPhotos,
   deletePhoto,
   setCoverPhoto,
-  setAvailability,
   getListingProgress,
   getMyFarmhouseListings,
   deleteFarmhouseListing,

@@ -138,16 +138,6 @@ const listingSchema = new mongoose.Schema(
     lastDraftSavedAt: Date,
     submittedAt: Date,
 
-    availability: {
-      type: [
-        {
-          date: { type: Date, required: true },
-          isAvailable: { type: Boolean, default: true },
-          priceOverride: Number,
-        },
-      ],
-      default: [],
-    },
 
     // ✅ FIXED RULES
     rules: {
@@ -203,7 +193,6 @@ listingSchema.methods.completeStep = function (stepName) {
     "location",
     "photo_tour",
     "pricing",
-    "availability",
     "amenities",
     "rules",
     "review",
@@ -226,8 +215,7 @@ listingSchema.methods.isReadyForReview = function () {
     this.images?.length > 0 &&
     this.pricing?.basePrice &&
     this.amenities?.length > 0 &&
-    this.rules &&
-    this.availability?.length > 0
+    this.rules 
   );
 };
 

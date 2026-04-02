@@ -24,7 +24,7 @@ const hostPermissionMasterRoute = require("./routes/host/permission.master.route
 const farmhouseHostBookingRoute = require("./routes/host/farmhouse.booking.routes");
 const onboardingRoute = require("./routes/host/onboarding.routes");
 const listingRoute = require("./routes/host/listing.routes");
-
+const availabilityRoute = require("./routes/host/availability.routes");
 // admin routes
 const adminUserRoute = require("./routes/admin/user.routes");
 const adminUserKycRoute = require("./routes/admin/kyc.routes");
@@ -73,6 +73,7 @@ app.use("/api/v1/host/permissions", hostPermissionMasterRoute);
 app.use("/api/v1/host/bookings", farmhouseHostBookingRoute);
 app.use("/api/v1/host/onboarding", onboardingRoute); // ✅ FIXED
 app.use("/api/v1/host/listing", listingRoute); // ✅ FIXED
+app.use("/api/v1/host/availability", availabilityRoute);
 
 // admin API's
 app.use("/api/v1/admin/users", adminUserRoute);

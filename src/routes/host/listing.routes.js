@@ -10,23 +10,26 @@ const controller = require("../../controllers/host/listing.controller");
 const storage = multer.memoryStorage();
 const upload = multer({ storage });
 
-// CREATE & FETCH
+// ================= CREATE =================
 router
   .route("/")
   .post([authenticateUser], controller.createListing);
 
+// ================= GET MY LISTINGS =================
 router
   .route("/mine")
   .get([authenticateUser], controller.getMyFarmhouseListings);
 
-// STEP UPDATE (used in stepper flow)
+// ================= STEP UPDATE =================
 router.patch(
   "/:id/step/:stepName",
   [authenticateUser, validateMongoId()],
   controller.updateListingStep
 );
 
-// PHOTOS
+// ================= PHOTOS =================
+
+// Upload photos
 router
   .route("/:id/photos")
   .post(
@@ -34,6 +37,7 @@ router
     controller.uploadPhotos
   );
 
+// Delete photo
 router
   .route("/:id/photos/:photoId")
   .delete(
@@ -41,6 +45,7 @@ router
     controller.deletePhoto
   );
 
+// Set cover photo
 router
   .route("/:id/photos/:photoId/cover")
   .patch(
@@ -48,15 +53,7 @@ router
     controller.setCoverPhoto
   );
 
-// AVAILABILITY
-router
-  .route("/:id/availability")
-  .patch(
-    [authenticateUser, validateMongoId()],
-    controller.setAvailability
-  );
-
-// PROGRESS
+// ================= PROGRESS =================
 router
   .route("/:id/progress")
   .get(
@@ -64,15 +61,15 @@ router
     controller.getListingProgress
   );
 
-  // REVIEW
-  router
+// ================= REVIEW =================
+router
   .route("/:id/review")
   .get(
     [authenticateUser, validateMongoId()],
     controller.getListingReview
   );
-  
-// SUBMIT
+
+// ================= SUBMIT =================
 router
   .route("/:id/submit")
   .patch(
@@ -80,7 +77,7 @@ router
     controller.submitListing
   );
 
-// DELETE
+// ================= DELETE =================
 router
   .route("/:id")
   .delete(
