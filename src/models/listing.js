@@ -76,17 +76,17 @@ const listingSchema = new mongoose.Schema(
       country: { type: String, default: "India" },
       nearbyLandmark: String,
 
-      locationPoint: {
-        type: {
-          type: String,
-          enum: ["Point"],
-          
-        },
-        coordinates: {
-          type: [Number],
-          index: "2dsphere",
-        },
-      },
+      locationPoint: { 
+  type: {
+    type: String,
+    enum: ["Point"],
+    default: "Point",
+  },
+  coordinates: {
+    type: [Number],
+    required: true,
+  },
+},
     },
 
     // ✅ NEW AIRBNB IMAGE SYSTEM
@@ -155,6 +155,13 @@ const listingSchema = new mongoose.Schema(
         default: "moderate",
       },
     },
+
+   
+  advanceBookingDays: {
+    type: Number,
+    default: 60,
+  },
+
 
     status: {
       type: String,

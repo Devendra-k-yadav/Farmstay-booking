@@ -1,24 +1,23 @@
-
 const express = require("express");
 const router = express.Router();
 
 const authenticateUser = require("../../middlewares/auth");
 const validateMongoId = require("../../middlewares/validateMongoId");
 
-const controller = require("../../controllers/host/availability.controller");
+const controller = require("../../controllers/host/listingCalendar.controller");
 
 // SET
 router.patch(
   "/:id",
   [authenticateUser, validateMongoId()],
-  controller.setAvailability
+  controller.setListingCalendar
 );
 
 // RANGE
 router.post(
   "/:id/range",
   [authenticateUser, validateMongoId()],
-  controller.setAvailabilityRange
+  controller.setListingCalendarRange
 );
 
 // BLOCK
@@ -39,7 +38,7 @@ router.post(
 router.get(
   "/:id/calendar",
   [authenticateUser, validateMongoId()],
-  controller.getAvailabilityCalendar
+  controller.getListingCalendarData
 );
 
 module.exports = router;

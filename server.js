@@ -11,7 +11,7 @@ const vaultInit = require("./src/config/vaultConfig");
   try {
     console.log("🚀 Starting server initialization...");
 
-    await vaultInit();
+    // await vaultInit();
 
     await connectDb();
 

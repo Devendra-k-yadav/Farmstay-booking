@@ -14,6 +14,13 @@ const createListing = async (req, res) => {
   const listing = await Listing.create({
     hostId: userId,
     status: "draft",
+
+    location: {
+      locationPoint: {
+        type: "Point",
+        coordinates: [0, 0], // dummy (will update later)
+      },
+    },
     onboardingProgress: {
       currentStep: "basics",
       completedSteps: [],
