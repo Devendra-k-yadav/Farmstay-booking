@@ -11,9 +11,15 @@ const farmhouseBookingSchema = new mongoose.Schema(
     },
 
     // Which farmhouse
-    farmhouseId: {
+    // farmhouseId: {
+    //   type: mongoose.Schema.Types.ObjectId,
+    //   ref: "Farmhouse",
+    //   required: true,
+    //   index: true,
+    // },
+    listingId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Farmhouse",
+      ref: "Listing",
       required: true,
       index: true,
     },
@@ -120,7 +126,8 @@ const farmhouseBookingSchema = new mongoose.Schema(
 // INDEX FOR DATE OVERLAP PERFORMANCE
 
 farmhouseBookingSchema.index({
-  farmhouseId: 1,
+  // farmhouseId: 1,
+  listingId: 1,
   checkIn: 1,
   checkOut: 1,
   status: 1,

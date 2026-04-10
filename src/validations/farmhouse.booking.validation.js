@@ -6,7 +6,8 @@ const PAYMENT_STATUS = ["pending", "paid", "failed", "refunded"];
 
 const validateCreateBooking = (data) => {
   const schema = Joi.object({
-    farmhouseId: Joi.string().hex().length(24).required(),
+    // farmhouseId: Joi.string().hex().length(24).required(),
+    listingId: Joi.string().hex().length(24).required(),
 
     checkIn: Joi.date().iso().required(),
 

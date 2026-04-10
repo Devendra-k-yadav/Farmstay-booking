@@ -4,10 +4,17 @@ const blockedDateSchema = new mongoose.Schema(
   {
     listingId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Listing",
+      // ref: "Listing",
+      ref: "Farmhouse",
       required: true,              // ✅ MUST (don’t remove)
       index: true,
     },
+
+    bookingId: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "FarmhouseBooking", // ✅ since you are using FarmhouseBooking
+  index: true,
+},
 
     date: {
       type: Date,
